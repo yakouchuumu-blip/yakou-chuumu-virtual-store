@@ -188,12 +188,17 @@
   .coItem .coName{flex:1;min-width:0}
   .coItem .coDetail{display:block;color:#c9b8e8;font-size:11.5px}
   .coItem .coPrice{color:#e6cf9a;font-weight:700;white-space:nowrap}
+  .coItem .coCheck{color:#9fd8c9;font-weight:700;white-space:nowrap;
+    visibility:hidden}
+  .coItem.added .coName{opacity:.65}
+  .coItem.added .coCheck{visibility:visible}
   .coItem a{color:#9fd8e8;font-size:11px;white-space:nowrap;
     text-underline-offset:3px}
   .coTotal{display:flex;justify-content:space-between;padding:9px 0 2px;
     border-top:1px solid rgba(230,207,154,.45);font-size:14px;font-weight:700}
   .coTotal .coSum{color:#e6cf9a}
   .coActions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .coActions form{display:contents}
   #coAddBtn{background:#c9a86a;color:#23202a;border-color:#c9a86a;
     font-weight:700;font-size:13.5px;padding:9px 16px;min-height:42px}
   #coAddBtn:disabled{opacity:.55;cursor:default}
@@ -323,7 +328,11 @@
   <div id="coList"></div>
   <div class="coTotal" id="coTotalRow"><span>合計</span><span class="coSum" id="coSum"></span></div>
   <div class="coActions">
-    <button type="button" id="coAddBtn">BASEのカートに入れる ↗</button>
+    <form id="coForm" method="POST" target="_blank"
+      action="https://yakouchuumu.theshop.jp/cart/add/yakouchuumu-theshop-jp">
+      <span id="coFields"></span>
+      <button type="submit" id="coAddBtn">BASEのカートに入れる ↗</button>
+    </form>
     <button type="button" id="coMirrorBtn" class="coGhostBtn" hidden>ガラステーブルで試着する</button>
     <a class="coCartLink" href="https://base.cross-cart.jp/carts/yakouChuumu-theshop-jp"
       target="_blank" rel="noopener noreferrer">カートを見る ↗</a>
@@ -1900,25 +1909,14 @@ var ghostGroup=null,ghostArmL=null,ghostArmR=null,ghostEyes=[],
     new THREE.MeshStandardMaterial({color:0xf2d98c,roughness:0.3,
       emissive:0xc9a86a,emissiveIntensity:0.8}));
   pinStar.position.set(0.255,1.8,0.1);pinStar.scale.y=1.5;ghostGroup.add(pinStar);
-  /* round eyes, tiny smile, faint cheeks */
+  /* eyes only, like the neko-obake reference: plain black
+     round dots, no highlights, no mouth, no cheeks */
   [-1,1].forEach(function(sd){
     var eye=new THREE.Mesh(new THREE.SphereGeometry(0.03,16,12),
-      mat(0x2a2140,0.3));
+      mat(0x16121f,0.55));
     eye.position.set(sd*0.088,1.48,0.2);eye.scale.set(0.85,1.3,0.5);
     ghostGroup.add(eye);ghostEyes.push(eye);
-    var shine=new THREE.Mesh(new THREE.SphereGeometry(0.009,8,8),
-      new THREE.MeshBasicMaterial({color:0xffffff}));
-    shine.position.set(sd*0.088+0.01,1.5,0.218);ghostGroup.add(shine);
-    var cheek=new THREE.Mesh(new THREE.CircleGeometry(0.037,18),
-      new THREE.MeshBasicMaterial({color:0xf0a8cc,transparent:true,
-        opacity:0.42,depthWrite:false}));
-    cheek.position.set(sd*0.155,1.4,0.175);cheek.rotation.y=sd*0.45;
-    cheek.renderOrder=8;ghostGroup.add(cheek);
   });
-  var mouth=new THREE.Mesh(new THREE.TorusGeometry(0.021,0.006,8,18,Math.PI),
-    mat(0x2a2140,0.4));
-  mouth.position.set(0,1.415,0.212);mouth.rotation.z=Math.PI;
-  ghostGroup.add(mouth);
   /* small sheet-ghost hands, raised at its sides */
   function ghostArm(sd){
     var arm=new THREE.Group();arm.position.set(sd*0.26,1.24,0.03);
@@ -4927,15 +4925,37 @@ renderAccList();
    token into the cart page — verified against the live shop
    (2026-12-27), including that sequential adds accumulate in the
    same browser session. One POST carries one item (repeated id
-   fields keep only the last), so the button submits one hidden
-   form per tried-on piece, in turn, into the same new tab; the
-   last one lands on the cart with everything in it.
+   fields keep only the last), and each add's redirect chain has
+   to finish before the next form navigates the tab, or that
+   piece is lost (a phone lost ear pieces that way). There is no
+   reliable way to automate the sequence from this page: the
+   cart-add response carries no CORS headers, so fetch can only
+   be an opaque no-cors request whose success cannot be checked,
+   and the cross-cart session cookie is SameSite=Lax, so a
+   third-party fetch or iframe cannot establish the session the
+   cart page later opens with (Safari blocks such cookies
+   outright); the cart pages also send X-Frame-Options:
+   SAMEORIGIN and frame-ancestors 'self', so a hidden iframe is
+   refused; and a cross-origin tab's load cannot be observed
+   from here. So the panel adds one piece per tap: each tap is
+   its own top-level form POST into the cart tab, which always
+   runs to completion before the visitor comes back and taps
+   for the next piece, and the rows tick off as they go in.
+   Verified on the live shop 2026-12-27 by following the whole
+   redirect chain into the cart page: the fish-bone ear piece
+   alone shows in the cart, ring then ear piece accumulate and
+   both show, and the ribbon / bicolour / select ear pieces
+   show too. The classic checkout page
+   (/shops/yakouChuumu-theshop-jp/checkout/edit) was also tried
+   that day: it is a separate checkout session that cross-cart
+   adds never populate, so the cart link stays on the cross-cart
+   cart page, which shows the pieces in the same browser
+   session that added them.
    Variation ids below were read from each product page that day.
    The game's 茶 ribbon has no exact BASE colour, so it goes in
    as 橙, and the panel says so. Pieces whose variations the game
    does not model (metal, size) use the modelled-looking default,
    named in the panel and changeable on the product page. */
-var BASE_CART_ACTION='https://yakouchuumu.theshop.jp/cart/add/yakouchuumu-theshop-jp';
 var BASE_CART={
   corsetRing:{item:38826541,ribbon:{'黒':98113619,'白':101944663,'赤':96819768,'桃':102429115,'紫':96819769,'青':102429113,'空':102429114,'緑':102429112,'黄':102429111,'橙':98113620}},
   corsetRingGold:{item:168597417,ribbon:{'黒':382225894,'白':382225892,'赤':382225891,'桃':382225900,'紫':382225893,'青':382225899,'空':382225898,'緑':382225897,'黄':382225896,'橙':382225895}},
@@ -4995,15 +5015,41 @@ function checkoutEntry(prod){
   return {prod:prod,detail:detail,fields:fields};
 }
 var checkoutEntries=[];
+var checkoutAdded=0;   /* pieces already sent to the cart this visit */
 var ghostBubbleUntil=0;
 function showGhostBubble(text){
   var el=document.getElementById('ghostBubble');
   el.textContent=text;
   ghostBubbleUntil=performance.now()+2800;
 }
+function updateCheckoutButton(){
+  var addBtn=document.getElementById('coAddBtn');
+  var n=checkoutEntries.length;
+  if(checkoutAdded>=n){
+    addBtn.disabled=true;
+    addBtn.textContent='全部カートへ送ったよ ✓';
+  }else{
+    addBtn.disabled=false;
+    addBtn.textContent=n>1
+      ?'BASEのカートに入れる（'+(checkoutAdded+1)+'／'+n+'点目）↗'
+      :'BASEのカートに入れる ↗';
+  }
+  /* the real form in the panel always carries the next piece,
+     exactly like the shop's own product-page form */
+  var fieldsEl=document.getElementById('coFields');
+  fieldsEl.innerHTML='';
+  if(checkoutAdded<n){
+    checkoutEntries[checkoutAdded].fields.forEach(function(f){
+      var input=document.createElement('input');
+      input.type='hidden';input.name=f[0];input.value=f[1];
+      fieldsEl.appendChild(input);
+    });
+  }
+}
 function openCheckout(){
   checkoutEntries=PRODUCTS.filter(function(p){return accIsOn(p.id);})
     .map(checkoutEntry);
+  checkoutAdded=0;
   var card=document.getElementById('checkoutCard');
   var lead=document.getElementById('coLead');
   var list=document.getElementById('coList');
@@ -5023,26 +5069,32 @@ function openCheckout(){
     }
     var price=document.createElement('span');price.className='coPrice';
     price.textContent=yen(entry.prod.price);
+    var check=document.createElement('span');check.className='coCheck';
+    check.textContent='✓ 送ったよ';
     var a=document.createElement('a');
     a.href=entry.prod.url;a.target='_blank';a.rel='noopener noreferrer';
     a.textContent='商品ページ ↗';
     a.setAttribute('aria-label',entry.prod.name+'の商品ページを開く');
-    row.appendChild(name);row.appendChild(price);row.appendChild(a);
+    row.appendChild(name);row.appendChild(price);
+    row.appendChild(check);row.appendChild(a);
     list.appendChild(row);
   });
   document.getElementById('coSum').textContent=yen(total);
   document.getElementById('coTotalRow').style.display=
     checkoutEntries.length?'flex':'none';
   addBtn.hidden=!checkoutEntries.length;
-  addBtn.disabled=false;
-  addBtn.textContent='BASEのカートに入れる ↗';
+  updateCheckoutButton();
   mirrorBtn.hidden=!!checkoutEntries.length;
   if(checkoutEntries.length){
     lead.textContent='猫耳のおばけ店員さんが、試着中のものを数えてるよ。'+
       'このままBASEのカートに入れられるよ。';
-    note.textContent='新しいタブで1つずつ順番にカートへ入れるから、'+
-      '全部入るまでそのタブを閉じないでね。'+
-      'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。';
+    note.textContent=checkoutEntries.length>1
+      ?'確実に入れるために、1点ずつボタンを押してね。押すたび新しいタブで'+
+        'カートが開くから、入ってるのを確認して、このタブに戻ってきて次の点を押してね。'+
+        '全部入ったら、カートのタブでお会計してね。'+
+        'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。'
+      :'ボタンを押すと、新しいタブでカートが開くよ。入ってるのを確認してね。'+
+        'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。';
     showGhostBubble('いらっしゃい〜');
     setStatus('レジだよ。試着中の'+checkoutEntries.length+
       '点を、BASEのカートに入れられるよ。');
@@ -5063,36 +5115,35 @@ document.getElementById('coMirrorBtn').addEventListener('click',function(){
   document.getElementById('checkoutCard').hidden=true;
   openDressScreen('mirror');
 });
-document.getElementById('coAddBtn').addEventListener('click',function(){
-  if(!checkoutEntries.length)return;
-  var btn=this;
-  btn.disabled=true;
-  var forms=checkoutEntries.map(function(entry){
-    var form=document.createElement('form');
-    form.method='POST';form.action=BASE_CART_ACTION;
-    form.target='yakouChuumuCart';form.style.display='none';
-    entry.fields.forEach(function(f){
-      var input=document.createElement('input');
-      input.type='hidden';input.name=f[0];input.value=f[1];
-      form.appendChild(input);
-    });
-    document.body.appendChild(form);
-    return form;
-  });
-  var i=0;
-  (function submitNext(){
-    if(i>=forms.length){
-      btn.textContent='カートに入れたよ ✓';
-      setStatus('BASEのカートに入れたよ。新しいタブでお会計を続けてね。');
+/* One piece per tap (see the checkout note above for why the
+   sequence cannot be automated reliably). The button is the
+   submit button of a real form in the panel, target _blank,
+   exactly like the shop's own product-page form: a scripted
+   form.submit() into a named tab was reported on a phone to
+   leave the cart empty (the navigation never landed in the
+   browser that later opened the cart link), while a native
+   submit from the tap itself opens the cart like a link does.
+   The panel cannot see into the cross-origin cart tab, so the
+   ticks say "sent" and the note asks the visitor to confirm
+   each piece in the cart tab that opens. State updates run in
+   a timeout so the submitted form data is already fixed. */
+document.getElementById('coForm').addEventListener('submit',function(){
+  if(checkoutAdded>=checkoutEntries.length)return;
+  var entry=checkoutEntries[checkoutAdded];
+  setTimeout(function(){
+    checkoutAdded++;
+    var rows=document.querySelectorAll('#coList .coItem');
+    if(rows[checkoutAdded-1])rows[checkoutAdded-1].classList.add('added');
+    updateCheckoutButton();
+    if(checkoutAdded>=checkoutEntries.length){
+      setStatus('全部BASEのカートへ送ったよ。開いたカートで確認して、お会計を続けてね。');
       showGhostBubble('ありがとう〜');
-      forms.forEach(function(f){f.remove();});
-      return;
+    }else{
+      setStatus(entry.prod.name+'をカートへ送ったよ（'+checkoutAdded+'／'+
+        checkoutEntries.length+'点）。カートで確認して、このタブに戻ってきて次を押してね。');
+      showGhostBubble('あと'+(checkoutEntries.length-checkoutAdded)+'点だよ〜');
     }
-    btn.textContent='カートに入れてるよ…（'+(i+1)+'／'+forms.length+'）';
-    forms[i].submit();
-    i++;
-    setTimeout(submitNext,1150);
-  })();
+  },0);
 });
 
 /* ---------- photo space controls ---------- */
