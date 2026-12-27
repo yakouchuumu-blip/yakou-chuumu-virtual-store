@@ -105,7 +105,7 @@
   .avatarPanel.collapsed .status,
   .avatarPanel.collapsed .choices{display:none !important}
   .avatarPanel.collapsed #customToggle{display:none !important}
-  .avatarPanel.collapsed #avatarNav{flex:1;flex-wrap:nowrap}
+  .avatarPanel.collapsed #avatarNav{flex:1;flex-wrap:wrap;justify-content:flex-end}
   .avatarPanel:not(.collapsed) .choices:not([hidden]){animation:panelIn .25s ease}
   @keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){
@@ -221,8 +221,6 @@
   #coAddBtn:disabled{opacity:.55;cursor:default}
   .checkoutCard .coGhostBtn{background:rgba(250,248,242,.1);color:#f2ecdc;
     border-color:rgba(183,159,240,.55);min-height:42px}
-  .checkoutCard .coCartLink{display:inline-flex;align-items:center;
-    color:#9fd8e8;font-size:12.5px;text-underline-offset:3px;padding:0 4px}
   .checkoutCard .coNote{margin:9px 0 0;font-size:11.5px;line-height:1.6;
     color:#cdbd97}
   /* the ghost clerk's speech bubble, like the home cat's */
@@ -279,17 +277,19 @@
 <div id="filmFx" aria-hidden="true"><div id="filmGrain"></div></div>
 <div id="labels"></div>
 <div class="catBubble" id="catBubble">ニャー</div>
+<div class="catBubble" id="homeBubble"></div>
 
 
-<section class="avatarPanel" id="avatarPanel" aria-label="アバター操作">
-  <div class="who" id="avatarWho">✦ アバター</div>
-  <p class="status" id="avatarStatus">今日はどんなヘアメイクで出かける？</p>
+<section class="avatarPanel" id="avatarPanel" aria-label="あなたの操作">
+  <div class="who" id="avatarWho">✦ あなた</div>
+  <p class="status" id="avatarStatus">おやすみ…ベッドをタップすると起きるよ。</p>
   <div class="row" id="avatarNav">
     <button type="button" id="dressBack" hidden>もどる</button>
-    <button type="button" id="goEnter" class="on">外出</button>
+    <button type="button" id="goEnter" class="on" disabled>おやすみ中</button>
     <button type="button" id="goRack">ラックへ</button>
     <button type="button" id="goMirror">鏡の前へ</button>
     <button type="button" id="goOutside">外へ出る</button>
+    <button type="button" id="goShopWarp" style="display:none">夜光昼夢でお買い物</button>
     <button type="button" id="customToggle" class="on" aria-expanded="true">目と髪型</button>
     <button type="button" id="musicBtn" aria-pressed="false"
       title="ドリームコアBGMのON/OFF">音楽OFF</button>
@@ -354,8 +354,11 @@
       <button type="submit" id="coAddBtn">BASEのカートに入れる ↗</button>
     </form>
     <button type="button" id="coMirrorBtn" class="coGhostBtn" hidden>ガラステーブルで試着する</button>
-    <a class="coCartLink" href="https://base.cross-cart.jp/carts/yakouChuumu-theshop-jp"
-      target="_blank" rel="noopener noreferrer">カートを見る ↗</a>
+    <!-- No static "カートを見る" link: the cross-cart page only
+         shows the pieces in the tab/session that the add form
+         itself opened, and a bare link to it lands on an empty
+         cart (reported from a phone, 2026-12-27). The note below
+         sends visitors to the cart tab the button opened. -->
   </div>
   <p class="coNote" id="coNote"></p>
 </section>
@@ -562,9 +565,10 @@ woodTex.wrapS=woodTex.wrapT=THREE.RepeatWrapping;woodTex.anisotropy=4;
 var RW=10,RD=7.5,RH=3.6;
 var floorMat=new THREE.MeshStandardMaterial({map:carpetTex,roughness:0.98});
 var floor=new THREE.Mesh(new THREE.BoxGeometry(RW,0.12,RD),floorMat);
-floor.position.y=-0.06;floor.receiveShadow=true;scene.add(floor);
+floor.position.y=-0.06;floor.receiveShadow=true;floor.userData.shopShell=true;scene.add(floor);
 /* floor slab edge (dollhouse base) */
-box(RW+0.5,0.16,RD+0.5,darkWood,0,-0.2,0).receiveShadow=true;
+var floorSlab=box(RW+0.5,0.16,RD+0.5,darkWood,0,-0.2,0);
+floorSlab.receiveShadow=true;floorSlab.userData.shopShell=true;
 
 /* walls: white inside, aged brick outside.
    BoxGeometry face order is [+x,-x,+y,-y,+z,-z]; only the
@@ -574,7 +578,8 @@ function wallBox(w,h,d,x,y,z,interiorFace){
   var mats=[ext,ext,ext,ext,ext,ext];
   mats[interiorFace]=wallMat;
   var ms=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats);
-  ms.position.set(x,y,z);ms.castShadow=true;ms.receiveShadow=true;scene.add(ms);return ms;
+  ms.position.set(x,y,z);ms.castShadow=true;ms.receiveShadow=true;
+  ms.userData.shopShell=true;scene.add(ms);return ms;
 }
 /* back wall (north), interior faces +z */
 wallBox(RW,RH,0.16,0,RH/2,-RD/2-0.08,4);
@@ -587,7 +592,16 @@ wallBox(0.16,RH,RD/2-(doorZ+doorW/2),RW/2+0.08,RH/2,(doorZ+doorW/2+RD/2)/2,1);
 wallBox(0.16,RH-doorH,doorW,RW/2+0.08,doorH+(RH-doorH)/2,doorZ,1);
 /* front wall: low cutaway, interior faces -z */
 wallBox(RW,0.85,0.16,0,0.425,RD/2+0.08,5);
-box(RW+0.06,0.06,0.24,exteriorMat,0,0.88,RD/2+0.08);
+box(RW+0.06,0.06,0.24,exteriorMat,0,0.88,RD/2+0.08).userData.shopShell=true;
+/* the closed building seen from the street: the shop interior is
+   its own scene, entered only through the door, so from outside
+   the dollhouse cutaway is roofed over and the south wall stands
+   full height in brick. This shell hides while the avatar is
+   inside, restoring the open cutaway view of the interior. */
+var shopClosedShell=new THREE.Group();scene.add(shopClosedShell);
+box(RW+0.56,0.18,RD+0.56,exteriorMat,0,RH+0.09,0,shopClosedShell);
+box(RW+0.3,0.14,RD+0.3,brickMat(RW,RH),0,RH-0.02,0,shopClosedShell);
+box(RW,RH-0.85,0.16,brickMat(RW,RH),0,0.85+(RH-0.85)/2,RD/2+0.08,shopClosedShell);
 
 /* baseboards + wainscot panels (Hammershoi-ish) */
 function baseboard(w,x,z,ry){
@@ -803,13 +817,17 @@ prodGold.envMapIntensity=1.5;
 function ribbonMat(hex){
   return new THREE.MeshStandardMaterial({color:hex,roughness:0.48,metalness:0.06});
 }
-/* shared ribbon colours for everything tried on, so the colour
-   picker recolours the avatar and the big hand together */
-var ribbonMatA=ribbonMat(0x2b2733),ribbonMatB=ribbonMat(0xb03046);
+/* ribbon colours are chosen separately for rings and for ear
+   pieces (指輪は黒・耳飾りは赤, say), each with its own second
+   colour for the bicolour versions. The avatar and the big
+   mirror hand share the same material per category, so the
+   picker recolours both together. */
+var ribbonMatRingA=ribbonMat(0x2b2733),ribbonMatRingB=ribbonMat(0xb03046);
+var ribbonMatEarA=ribbonMat(0x2b2733),ribbonMatEarB=ribbonMat(0xb03046);
 var RIBBON_COLORS=[['黒',0x2b2733,'#2b2733'],['白',0xf6f1e8,'#f6f1e8'],
   ['赤',0xb03046,'#b03046'],['桃',0xf0a8bc,'#f0a8bc'],['紫',0x7a5fa8,'#7a5fa8'],
   ['青',0x3a5a9c,'#3a5a9c'],['空',0xa8cfe8,'#a8cfe8'],['緑',0x4d7a5a,'#4d7a5a'],
-  ['黄',0xe0b84a,'#e0b84a'],['茶',0x7a5240,'#7a5240']];
+  ['黄',0xe0b84a,'#e0b84a'],['橙',0xe07b39,'#e07b39']];
 function pMesh(geo,material,x,y,z,parent){
   var m=new THREE.Mesh(geo,material);
   m.position.set(x||0,y||0,z||0);m.castShadow=true;
@@ -917,53 +935,126 @@ function buildSimpleRibbonRing(ribA){
   ribbonBow(g,0,0.028,0.042,0.95,ribA,null,0.1);
   return g;
 }
-function angelFigure(parent,x,y,s){
-  var g=new THREE.Group();g.position.set(x,y,0);g.scale.setScalar(s);parent.add(g);
-  pMesh(new THREE.SphereGeometry(0.012,12,10),prodSilver,0,0.026,0,g);
-  var halo=pMesh(new THREE.TorusGeometry(0.013,0.003,6,16),prodGold,0,0.042,0,g);
-  halo.rotation.x=Math.PI/2-0.3;
-  var body=pMesh(new THREE.ConeGeometry(0.017,0.045,12),prodSilver,0,-0.006,0,g);
-  body.rotation.x=Math.PI;
-  [-1,1].forEach(function(sd){
-    var wing=pMesh(new THREE.SphereGeometry(0.02,12,8),prodSilver,sd*0.026,0.012,-0.004,g);
-    wing.scale.set(1.5,0.55,0.3);wing.rotation.z=sd*0.55;
+/* ---- armour rings, modelled on the product photos ----
+   天使のアーマーリング: three pairs of pierced filigree wings
+   stacked along the finger, linked by jump rings between two
+   bands. 蝶々のアーマーリング: two filigree butterflies stacked
+   the same way. The wings are extruded shapes with real holes
+   (透かし彫り) plus dark vein bars laid over them, in polished
+   silver, wide enough to cover the finger like the photos. */
+var _wingGeo=null,_bflyUpGeo=null,_bflyLoGeo=null;
+function holeEllipse(shape,x,y,rx,ry,rot){
+  var h=new THREE.Path();
+  h.absellipse(x,y,rx,ry,0,Math.PI*2,true,rot||0);
+  shape.holes.push(h);
+}
+function wingGeo(){
+  if(_wingGeo)return _wingGeo;
+  var s=new THREE.Shape();
+  s.moveTo(0,0);
+  s.bezierCurveTo(0.22,0.36,0.6,0.48,1.0,0.4);      /* top edge to the tip */
+  s.bezierCurveTo(0.88,0.28,0.79,0.23,0.7,0.2);     /* feather scallops */
+  s.quadraticCurveTo(0.79,0.09,0.62,0.1);
+  s.quadraticCurveTo(0.67,-0.01,0.48,0.02);
+  s.quadraticCurveTo(0.49,-0.09,0.3,-0.04);
+  s.quadraticCurveTo(0.25,-0.13,0.08,-0.06);
+  s.quadraticCurveTo(0.02,-0.03,0,0);
+  holeEllipse(s,0.34,0.17,0.13,0.052,0.5);
+  holeEllipse(s,0.58,0.23,0.115,0.046,0.35);
+  holeEllipse(s,0.77,0.29,0.085,0.036,0.2);
+  holeEllipse(s,0.45,0.05,0.085,0.032,0.15);
+  holeEllipse(s,0.2,0.06,0.06,0.028,0.4);
+  _wingGeo=new THREE.ExtrudeGeometry(s,{depth:0.05,bevelEnabled:true,
+    bevelThickness:0.016,bevelSize:0.013,bevelSegments:1,curveSegments:24});
+  return _wingGeo;
+}
+function bflyUpGeo(){
+  if(_bflyUpGeo)return _bflyUpGeo;
+  var s=new THREE.Shape();
+  s.moveTo(0,0.04);
+  s.bezierCurveTo(0.28,0.56,0.74,0.74,0.97,0.52);
+  s.bezierCurveTo(1.06,0.3,0.8,0.1,0.44,0.0);
+  s.quadraticCurveTo(0.18,-0.05,0,0.04);
+  holeEllipse(s,0.42,0.31,0.155,0.085,0.6);
+  holeEllipse(s,0.69,0.39,0.125,0.066,0.4);
+  holeEllipse(s,0.29,0.13,0.095,0.046,0.35);
+  holeEllipse(s,0.58,0.16,0.09,0.042,0.25);
+  _bflyUpGeo=new THREE.ExtrudeGeometry(s,{depth:0.05,bevelEnabled:true,
+    bevelThickness:0.016,bevelSize:0.013,bevelSegments:1,curveSegments:24});
+  return _bflyUpGeo;
+}
+function bflyLoGeo(){
+  if(_bflyLoGeo)return _bflyLoGeo;
+  var s=new THREE.Shape();
+  s.moveTo(0,0.02);
+  s.bezierCurveTo(0.4,-0.02,0.8,-0.16,0.9,-0.4);
+  s.quadraticCurveTo(0.94,-0.62,0.7,-0.6);
+  s.quadraticCurveTo(0.8,-0.8,0.54,-0.72);
+  s.bezierCurveTo(0.28,-0.6,0.07,-0.28,0,0.02);
+  holeEllipse(s,0.4,-0.29,0.135,0.076,-0.5);
+  holeEllipse(s,0.63,-0.42,0.095,0.056,-0.4);
+  holeEllipse(s,0.24,-0.14,0.075,0.04,-0.3);
+  _bflyLoGeo=new THREE.ExtrudeGeometry(s,{depth:0.05,bevelEnabled:true,
+    bevelThickness:0.016,bevelSize:0.013,bevelSegments:1,curveSegments:24});
+  return _bflyLoGeo;
+}
+/* one filigree wing (side -1 mirrors it), veins fanning from
+   the root over the pierced plate */
+function filigreeWing(parent,geo,x,y,z,s,side,tilt,veins){
+  var g=new THREE.Group();g.position.set(x,y,z);
+  g.scale.set(s*side,s,s);g.rotation.z=-side*(tilt||0);
+  parent.add(g);
+  pMesh(geo,prodSilverDark,0,0,0,g);
+  (veins||[]).forEach(function(v){
+    barBetween(v[0],v[1],v[2],v[3],0.034,prodSilver,g,0.075,0.03);
   });
   return g;
 }
-function butterflyFigure(parent,x,y,s,tilt){
-  var g=new THREE.Group();g.position.set(x,y,0);g.scale.setScalar(s);
-  g.rotation.z=tilt||0;parent.add(g);
+var WING_VEINS=[[0.04,0.02,0.92,0.38],[0.04,0.0,0.68,0.13],
+  [0.03,-0.02,0.46,0.0],[0.1,0.12,0.6,0.34]];
+var BFLY_UP_VEINS=[[0.03,0.06,0.9,0.5],[0.03,0.03,0.66,0.12]];
+var BFLY_LO_VEINS=[[0.03,-0.02,0.82,-0.42],[0.03,-0.06,0.5,-0.62]];
+function filigreeButterfly(parent,x,y,z,s,tilt){
+  var g=new THREE.Group();g.position.set(x,y,z);g.rotation.z=tilt||0;
+  parent.add(g);
   [-1,1].forEach(function(sd){
-    var up=pMesh(new THREE.SphereGeometry(0.021,14,10),prodSilver,sd*0.024,0.014,0,g);
-    up.scale.set(1.45,0.85,0.28);up.rotation.z=sd*0.6;
-    var lo=pMesh(new THREE.SphereGeometry(0.016,12,8),prodSilverDark,sd*0.02,-0.016,-0.002,g);
-    lo.scale.set(1.3,0.8,0.28);lo.rotation.z=sd*-0.5;
-    barBetween(sd*0.004,0.026,sd*0.02,0.045,0.003,prodSilverDark,g,0.004,0.003);
-    pMesh(new THREE.SphereGeometry(0.004,8,6),prodSilver,sd*0.021,0.046,0.004,g);
+    filigreeWing(g,bflyUpGeo(),0,0.004,0,s,sd,-0.06,BFLY_UP_VEINS);
+    filigreeWing(g,bflyLoGeo(),0,-0.004,-0.004,s,sd,0.05,BFLY_LO_VEINS);
+    /* antenna with a curled tip */
+    barBetween(sd*0.008,0.036,sd*0.03,0.062,0.0035,prodSilverDark,g,0.008,0.003);
+    pMesh(new THREE.SphereGeometry(0.005,8,6),prodSilver,sd*0.032,0.064,0.008,g);
   });
-  var body=pMesh(new THREE.CylinderGeometry(0.005,0.006,0.05,8),prodSilverDark,0,0,0.004,g);
-  pMesh(new THREE.SphereGeometry(0.007,10,8),prodSilverDark,0,0.028,0.004,g);
+  var body=pMesh(new THREE.CylinderGeometry(0.006,0.004,0.075,10),
+    prodSilverDark,0,-0.008,0.008,g);
+  body.scale.z=0.7;
+  pMesh(new THREE.SphereGeometry(0.0095,12,10),prodSilverDark,0,0.036,0.008,g);
+  pMesh(new THREE.SphereGeometry(0.006,10,8),prodSilver,0,0.012,0.014,g);
   return g;
 }
-/* 天使／蝶々のアーマーリング: two bands joined by a pierced
-   plate that runs along the finger */
 function buildArmorRing(kind){
   var g=new THREE.Group();
+  /* the two finger bands, top and bottom, as in the photos */
   ringBand(g,prodSilver,0.038,0);
-  ringBand(g,prodSilver,0.032,0.155);
-  var plate=pMesh(new THREE.BoxGeometry(0.066,0.155,0.011),prodSilverDark,0,0.078,0.04,g);
-  [-1,1].forEach(function(sd){
-    barBetween(sd*0.034,0.0,sd*0.034,0.155,0.007,prodSilver,g,0.042,0.007);
-    barBetween(sd*0.036,0.02,sd*0.03,0.135,0.004,prodSilver,g,0.01,0.004);
+  ringBand(g,prodSilver,0.03,0.178);
+  /* centre spine + jump rings linking the stacked motifs */
+  barBetween(0,0.004,0,0.174,0.007,prodSilver,g,0.04,0.006);
+  [0.02,0.069,0.116,0.163].forEach(function(y){
+    var link=pMesh(new THREE.TorusGeometry(0.0105,0.0032,8,18),
+      prodSilver,0,y,0.044,g);
+    link.rotation.y=0.5;
   });
   if(kind==='angel'){
-    angelFigure(g,0,0.128,0.82);
-    angelFigure(g,-0.017,0.068,0.72);
-    angelFigure(g,0.017,0.068,0.72);
-    angelFigure(g,0,0.012,0.62);
+    /* three wing pairs, widest at the fingertip, drooping a
+       little more toward the base */
+    [[0.14,0.094,0.2],[0.092,0.087,0.27],[0.046,0.078,0.34]].forEach(function(w){
+      [-1,1].forEach(function(sd){
+        filigreeWing(g,wingGeo(),sd*0.004,w[0],0.042,w[1],sd,w[2],WING_VEINS);
+      });
+      pMesh(new THREE.SphereGeometry(0.009,12,10),prodSilver,0,w[0]+0.008,0.05,g);
+    });
   }else{
-    butterflyFigure(g,-0.006,0.112,0.95,0.35);
-    butterflyFigure(g,0.008,0.032,0.8,-0.3);
+    filigreeButterfly(g,0.002,0.126,0.044,0.098,0.16);
+    filigreeButterfly(g,-0.002,0.05,0.044,0.09,-0.14);
   }
   return g;
 }
@@ -1200,15 +1291,15 @@ var PRODUCTS=[
  {id:'corsetRing',cat:'ring',name:'コルセットピアスリング【フリーサイズ】',price:1760,
   url:'https://yakouchuumu.theshop.jp/items/38826541',
   desc:'編み上げリボンのフリーサイズリング。全10色。',
-  make:function(){return buildCorsetRing(prodSilver,ribbonMatA,null,false);}},
+  make:function(){return buildCorsetRing(prodSilver,ribbonMatRingA,null,false);}},
  {id:'corsetRingGold',cat:'ring',name:'【金土台】コルセットピアスリング',price:1980,
   url:'https://yakouchuumu.theshop.jp/items/168597417',
   desc:'ゴールド金具の編み上げリボンリング。',
-  make:function(){return buildCorsetRing(prodGold,ribbonMatA,null,false);}},
+  make:function(){return buildCorsetRing(prodGold,ribbonMatRingA,null,false);}},
  {id:'corsetRingBi',cat:'ring',name:'【バイカラー】コルセットピアスリング',price:1760,
   url:'https://yakouchuumu.theshop.jp/items/86502415',
   desc:'好きな色を2色選べる編み上げリボンリング。',
-  make:function(){return buildCorsetRing(prodSilver,ribbonMatA,ribbonMatB,false);}},
+  make:function(){return buildCorsetRing(prodSilver,ribbonMatRingA,ribbonMatRingB,false);}},
  {id:'corsetRingChain',cat:'ring',name:'コルセットピアスリング【チェーン】',price:1870,
   url:'https://yakouchuumu.theshop.jp/items/58999397',
   desc:'細いチェーンを編み上げたリング。',
@@ -1216,14 +1307,14 @@ var PRODUCTS=[
  {id:'simpleRibbon',cat:'ring',name:'シンプルリボンリング【フリーサイズ】',price:550,
   url:'https://yakouchuumu.theshop.jp/items/86727254',
   desc:'金属とリボンの可憐なフリーサイズリング。',
-  make:function(){return buildSimpleRibbonRing(ribbonMatA);}},
+  make:function(){return buildSimpleRibbonRing(ribbonMatRingA);}},
  {id:'angelArmor',cat:'ring',name:'天使のアーマーリング',price:2200,
   url:'https://yakouchuumu.theshop.jp/items/165878909',
-  desc:'3人の天使が守ってくれる、上下2本リングのアーマーリング。',
+  desc:'透かし彫りの羽が3枚連なった、上下2本リングのアーマーリング。',
   make:function(){return buildArmorRing('angel');}},
  {id:'butterflyArmor',cat:'ring',name:'蝶々のアーマーリング',price:2200,
   url:'https://yakouchuumu.theshop.jp/items/165878810',
-  desc:'2頭の蝶が手の上を舞うアーマーリング。',
+  desc:'透かし彫りの蝶が2匹連なった、上下2本リングのアーマーリング。',
   make:function(){return buildArmorRing('butterfly');}},
  {id:'poisonRing',cat:'ring',name:'白昼夢のポイズンリング【FREE SIZE】',price:2090,
   url:'https://yakouchuumu.theshop.jp/items/111324243',
@@ -1232,11 +1323,11 @@ var PRODUCTS=[
  {id:'earCorset',cat:'ear',name:'フェイクコルセットピアス【イヤーカフ】',price:1980,
   url:'https://yakouchuumu.theshop.jp/items/41083636',
   desc:'編み上げリボンのイヤーカフ。ピアスホール不要、全10色。',
-  make:function(){return buildEarCorset(ribbonMatA,null);}},
+  make:function(){return buildEarCorset(ribbonMatEarA,null);}},
  {id:'earCorsetBi',cat:'ear',name:'【バイカラー】フェイクコルセットピアス【イヤーカフ】',price:1980,
   url:'https://yakouchuumu.theshop.jp/items/81715845',
   desc:'好きな色を2色選べる編み上げリボンのイヤーカフ。',
-  make:function(){return buildEarCorset(ribbonMatA,ribbonMatB);}},
+  make:function(){return buildEarCorset(ribbonMatEarA,ribbonMatEarB);}},
  {id:'industrial',cat:'ear',name:'フェイクインダストリアル【イヤリング】',price:1320,
   url:'https://yakouchuumu.theshop.jp/items/30491139',
   desc:'穴をあけずに楽しめる、長いシャフトのインダストリアル風イヤリング。',
@@ -2620,7 +2711,7 @@ var streetLampLight=null,streetLampGlowMat=null,homeLampLight=null;
   var vineMat=mat(0x3d4a33,1),leafData=[];
   var leafCols=[0x4d6b3e,0x5d7d46,0x3f5c36,0x6d8a4e,0x55703f,0x7a8a4a];
   function vine(pts,faceRy,leafEvery){
-    tube(pts,0.022,vineMat,scene);
+    tube(pts,0.022,vineMat,scene).userData.exterior=true;
     for(var i=0;i<pts.length-1;i++){
       var a=pts[i],b=pts[i+1];
       var steps=Math.max(2,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/leafEvery));
@@ -2675,17 +2766,30 @@ var streetLampLight=null,streetLampGlowMat=null,homeLampLight=null;
     m4.compose(v,q,sc);leaves.setMatrixAt(i,m4);
     leaves.setColorAt(i,col.setHex(l.c));
   });
+  leaves.userData.exterior=true;
   scene.add(leaves);
 })();
 
 /* ---------- avatar's home, at the south end of the street ---------- */
 var HX=42,HZ=42,HW=4.8,HD=3.9,HH=2.9,homeDoorZ=HZ+0.65;
+/* the home table set sits in the middle of the room, one chair
+   on its west side where the avatar sits for cocoa */
+var HTX=HX,HTZ=HZ;
 var homeDoorPivot=new THREE.Group();
 var homeDoorMeshes=[];
 var homeCat=null,catBubbleUntil=0,catBubbleEl=null;
 /* record player at home: tap to start/stop the dreamcore BGM */
 var recordGroup=null,recordDisc=null,recordArm=null,
     recordLampMat=null,recordGlow=null,recordSpin=0;
+/* tappable home furniture + the little home actions (sleep /
+   cocoa / hair brushing). homeAction is null while the avatar is
+   free; while it runs, canvas taps never become a three-step walk */
+var homeBedGroup=null,homeMirrorGroup=null,homeTableGroup=null,
+    homeTableTop=null,homeCupGroup=null,homeBlanketCover=null,
+    homeLampShadeMat=null,homeSteam=[];
+var homeAction=null,homeSleeping=false,homeDim=0,catSleepK=0;
+var homeBubbleEl=null,homeBubbleUntil=0,homeBubbleText='',
+    homeBubblePos=new THREE.Vector3();
 (function(){
   var homeWall=mat(0xe9d8cf,0.95),homeExt=mat(0x8a7a72,0.97),homeTrim=mat(0xf4ead8,0.85);
   var homeGround=new THREE.Mesh(new THREE.PlaneGeometry(34,34),mat(0x2c2e38,1));
@@ -2766,55 +2870,60 @@ var recordGroup=null,recordDisc=null,recordArm=null,
     var cur=box(0.3,1.78,0.09,curtainMat,HX+1.35+dx,1.72,HZ-HD/2+0.14);
     cur.rotation.z=dx>0?-0.05:0.05;
   });
-  /* vanity with oval mirror — where hair + eyes are decided */
+  /* vanity with oval mirror — where hair + eyes are decided.
+     Tapping the mirror (or the vanity) brushes the avatar's hair */
   var vanX=HX-0.85,vanZ=HZ-HD/2+0.42;
-  box(1.25,0.06,0.5,mat(0xf0e6d6,0.8),vanX,0.74,vanZ);
+  homeMirrorGroup=new THREE.Group();
+  homeMirrorGroup.position.set(vanX,0,vanZ);scene.add(homeMirrorGroup);
+  box(1.25,0.06,0.5,mat(0xf0e6d6,0.8),0,0.74,0,homeMirrorGroup);
   [[-0.55,-0.18],[0.55,-0.18],[-0.55,0.18],[0.55,0.18]].forEach(function(p){
-    cyl(0.025,0.025,0.74,brassDark,vanX+p[0],0.37,vanZ+p[1],scene,10);});
-  box(0.5,0.14,0.42,mat(0xe4d6c2,0.85),vanX,0.63,vanZ);
+    cyl(0.025,0.025,0.74,brassDark,p[0],0.37,p[1],homeMirrorGroup,10);});
+  box(0.5,0.14,0.42,mat(0xe4d6c2,0.85),0,0.63,0,homeMirrorGroup);
   var vMirror=new THREE.Mesh(new THREE.CircleGeometry(0.34,32),
     new THREE.MeshPhysicalMaterial({color:0xdfe9ee,roughness:0.06,metalness:0.85}));
-  vMirror.scale.set(1,1.35,1);vMirror.position.set(vanX,1.42,vanZ-0.16);scene.add(vMirror);
+  vMirror.scale.set(1,1.35,1);vMirror.position.set(0,1.42,-0.16);
+  homeMirrorGroup.add(vMirror);
   var vFrame=new THREE.Mesh(new THREE.TorusGeometry(0.35,0.028,10,40),brass);
-  vFrame.scale.set(1,1.35,1);vFrame.position.copy(vMirror.position);scene.add(vFrame);
-  cyl(0.02,0.03,0.28,brassDark,vanX,0.9,vanZ-0.16,scene,10);
-  cyl(0.2,0.2,0.06,mat(0xd9b8c0,0.95),vanX,0.46,vanZ+0.55,scene,22);
-  cyl(0.03,0.05,0.44,brassDark,vanX,0.22,vanZ+0.55,scene,10);
+  vFrame.scale.set(1,1.35,1);vFrame.position.copy(vMirror.position);
+  homeMirrorGroup.add(vFrame);
+  cyl(0.02,0.03,0.28,brassDark,0,0.9,-0.16,homeMirrorGroup,10);
+  cyl(0.2,0.2,0.06,mat(0xd9b8c0,0.95),0,0.46,0.55,homeMirrorGroup,22);
+  cyl(0.03,0.05,0.44,brassDark,0,0.22,0.55,homeMirrorGroup,10);
   [[-0.42,0xc97f9a],[-0.3,0x7fb2c9],[0.38,0x9fd8c9]].forEach(function(b){
     cyl(0.035,0.045,0.13,new THREE.MeshPhysicalMaterial({color:b[1],roughness:0.15,
-      transparent:true,opacity:0.65}),vanX+b[0],0.84,vanZ+0.08,scene,14);
-    cyl(0.013,0.013,0.04,brass,vanX+b[0],0.93,vanZ+0.08,scene,8);
+      transparent:true,opacity:0.65}),b[0],0.84,0.08,homeMirrorGroup,14);
+    cyl(0.013,0.013,0.04,brass,b[0],0.93,0.08,homeMirrorGroup,8);
   });
-  box(0.2,0.025,0.06,mat(0x6e3542,0.8),vanX+0.16,0.79,vanZ+0.14).rotation.y=0.5; /* brush */
-  /* bed along the east wall */
+  box(0.2,0.025,0.06,mat(0x6e3542,0.8),0.16,0.79,0.14,homeMirrorGroup).rotation.y=0.5; /* brush */
+  /* bed along the east wall — tap it to sleep (the cat curls up
+     beside the avatar and the room light goes out) */
   var bedX=HX+1.72,bedZ=HZ+0.85;
-  box(1.05,0.26,2.05,darkWood,bedX,0.2,bedZ);
-  box(1.05,0.75,0.09,darkWood,bedX,0.55,bedZ-1.02);
-  box(0.96,0.2,1.92,mat(0xf4efe2,0.95),bedX,0.42,bedZ);
-  box(0.98,0.13,1.35,mat(0x46538a,0.98),bedX,0.5,bedZ+0.3);
-  box(0.98,0.05,0.34,mat(0xd9a7b4,0.98),bedX,0.55,bedZ-0.32);
-  var pillow=box(0.58,0.13,0.36,mat(0xfbf7ec,0.97),bedX,0.56,bedZ-0.72);
+  homeBedGroup=new THREE.Group();
+  homeBedGroup.position.set(bedX,0,bedZ);scene.add(homeBedGroup);
+  box(1.05,0.26,2.05,darkWood,0,0.2,0,homeBedGroup);
+  box(1.05,0.75,0.09,darkWood,0,0.55,-1.02,homeBedGroup);
+  box(0.96,0.2,1.92,mat(0xf4efe2,0.95),0,0.42,0,homeBedGroup);
+  box(0.98,0.13,1.35,mat(0x46538a,0.98),0,0.5,0.3,homeBedGroup);
+  box(0.98,0.05,0.34,mat(0xd9a7b4,0.98),0,0.55,-0.32,homeBedGroup);
+  var pillow=box(0.58,0.13,0.36,mat(0xfbf7ec,0.97),-0.14,0.56,-0.72,homeBedGroup);
   pillow.rotation.x=-0.14;
-  /* wardrobe on the west wall */
-  var warX=westX+0.34,warZ=HZ-1.05;
-  box(0.58,2.05,1.25,mat(0x7a5c40,0.85),warX,1.03,warZ);
-  box(0.03,1.8,0.03,darkWood,warX+0.3,1.03,warZ);
-  [-0.09,0.09].forEach(function(dz){
-    var k=new THREE.Mesh(new THREE.SphereGeometry(0.028,10,8),brass);
-    k.position.set(warX+0.32,1.05,warZ+dz);scene.add(k);});
-  /* bookshelf + books under the window */
-  box(1.05,0.75,0.3,mat(0x7a5c40,0.85),HX+1.3,0.38,HZ-HD/2+0.22);
-  var bookCols=[0x6e3542,0x2e3a63,0xc9a86a,0x87a3a8,0xd9b8c0,0x4d6248];
-  for(var bi=0;bi<11;bi++)
-    box(0.07,0.34+rnd()*0.1,0.2,mat(bookCols[bi%6],0.9),
-      HX+0.9+bi*0.085,0.58,HZ-HD/2+0.24).rotation.z=(rnd()-0.5)*0.06;
-  /* floor lamp, warm */
+  /* the blanket that slides up over the avatar while sleeping;
+     parked down at the foot of the bed (hidden) the rest of the time */
+  homeBlanketCover=new THREE.Group();
+  homeBlanketCover.position.set(-0.06,0,0.98);
+  homeBlanketCover.visible=false;homeBedGroup.add(homeBlanketCover);
+  box(1.0,0.13,1.18,mat(0x46538a,0.98),0,0.88,0,homeBlanketCover);
+  box(1.0,0.05,0.16,mat(0xd9a7b4,0.98),0,0.93,-0.52,homeBlanketCover);
+  box(0.06,0.34,1.18,mat(0x3d4a7d,0.98),-0.5,0.7,0,homeBlanketCover);
+  box(0.06,0.34,1.18,mat(0x3d4a7d,0.98),0.5,0.7,0,homeBlanketCover);
+  /* floor lamp, warm — the room light that goes out at bedtime */
   var lampX=HX+2.02,lampZ=HZ-HD/2+0.42;
   cyl(0.16,0.19,0.04,brassDark,lampX,0.02,lampZ,scene,16);
   cyl(0.018,0.018,1.5,brassDark,lampX,0.79,lampZ,scene,10);
+  homeLampShadeMat=new THREE.MeshStandardMaterial({color:0xffe2b0,
+    emissive:0xffbe78,emissiveIntensity:1.1,side:THREE.DoubleSide,roughness:0.9});
   var shade=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.23,0.3,20,1,true),
-    new THREE.MeshStandardMaterial({color:0xffe2b0,emissive:0xffbe78,
-      emissiveIntensity:1.1,side:THREE.DoubleSide,roughness:0.9}));
+    homeLampShadeMat);
   shade.position.set(lampX,1.62,lampZ);scene.add(shade);
   homeLampLight=new THREE.PointLight(0xffc98a,7,7,1.7);
   homeLampLight.position.set(lampX,1.55,lampZ);scene.add(homeLampLight);
@@ -2885,29 +2994,82 @@ var recordGroup=null,recordDisc=null,recordArm=null,
     blending:THREE.AdditiveBlending}));
   recordGlow.scale.set(0.5,0.5,1);recordGlow.position.set(-0.1,0.86,0.04);
   recordGroup.add(recordGlow);
-  /* rug, slippers, bag, poster, plant */
+  /* rug + slippers */
   var rug=new THREE.Mesh(new THREE.CircleGeometry(1.05,32),mat(0xb98a96,1));
-  rug.rotation.x=-Math.PI/2;rug.position.set(HX-0.15,0.012,HZ+0.35);
+  rug.rotation.x=-Math.PI/2;rug.position.set(HX-0.12,0.012,HZ+0.18);
   rug.scale.set(1.25,0.9,1);rug.receiveShadow=true;scene.add(rug);
   var rugIn=new THREE.Mesh(new THREE.CircleGeometry(0.82,32),mat(0xe6d3c8,1));
-  rugIn.rotation.x=-Math.PI/2;rugIn.position.set(HX-0.15,0.018,HZ+0.35);
+  rugIn.rotation.x=-Math.PI/2;rugIn.position.set(HX-0.12,0.018,HZ+0.18);
   rugIn.scale.set(1.25,0.9,1);scene.add(rugIn);
   [-0.09,0.09].forEach(function(dx){
     var slip=box(0.11,0.045,0.27,mat(0xd9a7b4,0.97),bedX-0.75+dx,0.03,bedZ-0.4);
     slip.rotation.y=0.15;});
-  box(0.34,0.4,0.14,mat(0x6e3542,0.85),vanX+0.85,0.2,vanZ+0.5).rotation.y=-0.3;
-  tube([[vanX+0.72,0.4,vanZ+0.44],[vanX+0.85,0.62,vanZ+0.5],[vanX+0.98,0.4,vanZ+0.56]],
-    0.016,mat(0x4a2731,0.85),scene);
-  cyl(0.15,0.11,0.26,mat(0xb9b3d6,0.9),HX-2.0,0.13,HZ+1.55,scene,16);
-  for(var li=0;li<7;li++){
-    var leaf=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.5,7),mat(0x5d7d46,0.97));
-    var la=li/7*Math.PI*2;
-    leaf.position.set(HX-2.0+Math.cos(la)*0.09,0.48,HZ+1.55+Math.sin(la)*0.09);
-    leaf.rotation.set(Math.sin(la)*0.45,0,Math.cos(la)*0.45);scene.add(leaf);
+  /* table set in the middle of the room, on the rug: a round
+     table, one chair on the west side, and a cup of cocoa
+     steaming beside it — tap the cup to sit down and drink it.
+     Clear of the bed, vanity, record player, cat and door swing */
+  homeTableGroup=new THREE.Group();
+  homeTableGroup.position.set(HTX,0,HTZ);scene.add(homeTableGroup);
+  var tblWood=mat(0x7a5c40,0.85),tblCream=mat(0xf0e6d6,0.8);
+  homeTableTop=cyl(0.46,0.46,0.045,tblCream,0,0.72,0,homeTableGroup,36);
+  cyl(0.47,0.47,0.02,tblWood,0,0.695,0,homeTableGroup,36);
+  cyl(0.34,0.34,0.008,mat(0xe8c8d2,0.97),0,0.748,0,homeTableGroup,32); /* doily */
+  cyl(0.045,0.06,0.66,tblWood,0,0.36,0,homeTableGroup,14);
+  cyl(0.27,0.29,0.04,tblWood,0,0.02,0,homeTableGroup,24);
+  function homeChair(x,z,ry){
+    var ch=new THREE.Group();ch.position.set(x,0,z);ch.rotation.y=ry;
+    homeTableGroup.add(ch);
+    box(0.42,0.05,0.4,tblWood,0,0.45,0,ch);
+    box(0.38,0.05,0.36,mat(0xd9a7b4,0.97),0,0.49,0,ch);
+    [[-0.17,-0.15],[0.17,-0.15],[-0.17,0.15],[0.17,0.15]].forEach(function(p){
+      cyl(0.022,0.018,0.45,tblWood,p[0],0.225,p[1],ch,10);});
+    [-0.17,0.17].forEach(function(px){
+      cyl(0.02,0.02,0.52,tblWood,px,0.72,-0.18,ch,10);});
+    box(0.4,0.09,0.035,tblWood,0,0.94,-0.18,ch);
+    box(0.4,0.06,0.03,tblWood,0,0.76,-0.18,ch);
+    return ch;
+  }
+  homeChair(-0.56,0,Math.PI/2);   /* the one chair: the avatar's seat */
+  /* saucer stays on the table; the cup itself travels to the mouth */
+  cyl(0.095,0.06,0.018,mat(0xfbf7ec,0.5),-0.24,0.752,0,homeTableGroup,24);
+  homeCupGroup=new THREE.Group();
+  homeCupGroup.position.set(HTX-0.24,0.762,HTZ);scene.add(homeCupGroup);
+  cyl(0.058,0.046,0.105,mat(0xe8a7bc,0.55),0,0.052,0,homeCupGroup,24);
+  cyl(0.05,0.05,0.012,mat(0x5a3a28,0.35),0,0.1,0,homeCupGroup,24); /* cocoa */
+  var mallow=new THREE.Mesh(new THREE.SphereGeometry(0.022,12,10),
+    mat(0xfffaf2,0.9));
+  mallow.position.set(0.018,0.112,0.01);mallow.scale.y=0.7;
+  homeCupGroup.add(mallow);
+  var cupHandle=new THREE.Mesh(new THREE.TorusGeometry(0.034,0.009,8,20),
+    mat(0xe8a7bc,0.55));
+  cupHandle.position.set(0,0.055,-0.062);cupHandle.castShadow=true;
+  homeCupGroup.add(cupHandle);
+  /* generous invisible tap target around the little cup */
+  var cupHit=cyl(0.25,0.25,0.52,new THREE.MeshBasicMaterial({
+    transparent:true,opacity:0,depthWrite:false}),0,0.16,0,homeCupGroup,12);
+  cupHit.castShadow=false;cupHit.receiveShadow=false;
+  /* a tiny vase and a book keep the cocoa company */
+  cyl(0.035,0.05,0.13,mat(0x9fb8d8,0.6),0.19,0.815,-0.16,homeTableGroup,14);
+  [[0.19,1.02,-0.16,0xe8a7bc],[0.13,0.97,-0.11,0xf4efe2],
+   [0.25,0.98,-0.2,0xd96a8a]].forEach(function(f){
+    tube([[0.19,0.87,-0.16],[f[0],f[1]-0.04,f[2]]],0.006,
+      mat(0x5d7d46,0.95),homeTableGroup);
+    var bloom=new THREE.Mesh(new THREE.SphereGeometry(0.032,12,10),
+      mat(f[3],0.9));
+    bloom.position.set(f[0],f[1],f[2]);bloom.castShadow=true;
+    homeTableGroup.add(bloom);
+  });
+  box(0.2,0.035,0.15,mat(0x6e3542,0.85),0.17,0.77,0.19,homeTableGroup).rotation.y=-0.4;
+  box(0.18,0.012,0.13,mat(0xf4efe2,0.95),0.17,0.79,0.19,homeTableGroup).rotation.y=-0.4;
+  /* cocoa steam: three soft sprites that keep rising over the cup */
+  for(var sti=0;sti<3;sti++){
+    var steam=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTex,
+      color:0xffffff,transparent:true,opacity:0.3,depthWrite:false}));
+    steam.scale.set(0.11,0.16,1);scene.add(steam);homeSteam.push(steam);
   }
   /* white cat sitting near the avatar, watching the room */
   var catG=new THREE.Group();
-  catG.position.set(HX+0.08,0,HZ-0.62);catG.rotation.y=0.25;scene.add(catG);
+  catG.position.set(HX+0.82,0,HZ-0.78);catG.rotation.y=0.25;scene.add(catG);
   var catWhite=mat(0xfdfbf6,0.92),catPink=mat(0xf2b8c6,0.8);
   function catBall(r,m,x,y,z,sx,sy,sz,parent){
     var b=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),m);
@@ -2956,7 +3118,8 @@ var recordGroup=null,recordDisc=null,recordArm=null,
     0.034,catWhite,catTail);
   catBall(0.04,catWhite,-0.04,0.02,0.38,1,0.8,1.2,catTail);
   homeCat={g:catG,head:catHead,body:catBody,bodyScale:[1,1.18,0.92],
-    tail:catTail,eyes:catEyes,earR:catEars[1],earRBase:catEars[1].rotation.z,meowT:0};
+    tail:catTail,eyes:catEyes,earR:catEars[1],earRBase:catEars[1].rotation.z,
+    meowT:0,baseY:0,homePos:catG.position.clone(),homeRotY:catG.rotation.y};
 })();
 
 /* ---------- shops along the long ruined street ---------- */
@@ -3250,13 +3413,10 @@ var irisTex=canvasTex(128,128,function(g,w,h){
   gr.addColorStop(0,'#5a6cae');gr.addColorStop(0.45,'#93a8d8');
   gr.addColorStop(0.8,'#d8e4f6');gr.addColorStop(1,'#eef4fc');
   g.fillStyle=gr;g.fillRect(0,0,w,h);
-  g.fillStyle='rgba(255,255,255,.95)';
-  for(var i=0;i<46;i++){var x=Math.random()*w,y=Math.random()*h,r=Math.random()*2.2+0.6;
+  /* starry dots only — no cross sparkles in the iris */
+  g.fillStyle='rgba(255,255,255,.85)';
+  for(var i=0;i<46;i++){var x=Math.random()*w,y=Math.random()*h,r=Math.random()*2+0.6;
     g.beginPath();g.arc(x,y,r,0,7);g.fill();}
-  g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1.6;
-  for(var k=0;k<7;k++){var cx=Math.random()*w,cy=Math.random()*h;
-    g.beginPath();g.moveTo(cx-5,cy);g.lineTo(cx+5,cy);
-    g.moveTo(cx,cy-5);g.lineTo(cx,cy+5);g.stroke();}
 });
 /* ガラスの瞳 (roughness 0.03-0.10): the one strongly glossy
    surface on the doll. Clearcoat + boosted environment reflection
@@ -3272,10 +3432,20 @@ var eyeGlassMat=new THREE.MeshPhysicalMaterial({color:0xffffff,
   roughness:0.04,metalness:0,transparent:true,opacity:0.13,
   clearcoat:1,clearcoatRoughness:0.04,specularIntensity:1.0,
   envMapIntensity:2.4,depthWrite:false});
+/* the pupil: a tall, cat-like oval in a much deeper shade of
+   the iris colour, shared by both eyes so changing the eye
+   colour deepens the pupil to match */
+var pupilMat=new THREE.MeshPhysicalMaterial({
+  color:new THREE.Color(0x6f9be0).multiplyScalar(0.3),
+  roughness:0.08,metalness:0,clearcoat:1,clearcoatRoughness:0.08,
+  specularIntensity:0.9,envMapIntensity:1.6,
+  emissive:new THREE.Color(0x6f9be0).multiplyScalar(0.3),
+  emissiveIntensity:0.35});
 var sparkles=null,sparkleT=0;
 var casualParts=[],sleeveMat=null,shoeMeshes=[];
 var outfitGroups={},currentOutfit=null;
 var avatarHairMats=[],haloGroup=null,wingL=null,wingR=null,fringeMat=null,angelPin=null;
+var hairShellNormal=null,hairShellVeryShort=null,faceLockGroup=null;
 /* one shared skin material for the avatar everywhere (home, street,
    shop, both try-on screens) and for the big hand at the mirror, so
    the tone can never drift between scenes: a warm cream-peach with
@@ -3297,20 +3467,24 @@ avatar.position.set(HX-0.85,0,HZ-0.45);
 avatar.add(avatarBody);scene.add(avatar);
 (function(){
   var skin=avatarSkinMat;
-  /* 絹糸の髪 (roughness 0.35-0.50): silk sheen + a faint clearcoat
-     so light slides along the existing hair volumes; the strand-
-     bundle rebuild itself is stage 2, shapes stay as they are */
+  /* つるつるの髪: one connected helmet-like mass following the
+     head's contour, with a smooth glossy finish — very low
+     roughness, a strong clearcoat layer and environment
+     reflection so one unbroken band of light flows over the
+     surface with no bumps or seams, against the matte skin */
   function silkHair(hex,rough){
-    return new THREE.MeshPhysicalMaterial({color:hex,roughness:rough,
-      metalness:0,clearcoat:0.14,clearcoatRoughness:0.5,
-      sheen:0.5,sheenRoughness:0.42,
-      sheenColor:new THREE.Color(0xd8cff2),
-      specularIntensity:0.5,envMapIntensity:0.45});
+    var m=new THREE.MeshPhysicalMaterial({color:hex,roughness:rough,
+      metalness:0,clearcoat:0.9,clearcoatRoughness:0.1,
+      sheen:0.5,sheenRoughness:0.25,
+      sheenColor:new THREE.Color(0xe2daf8),
+      specularIntensity:1.0,envMapIntensity:1.3});
+    if('anisotropy' in m)m.anisotropy=0.55;
+    return m;
   }
-  var hairMat=silkHair(0xcfc6e6,0.42),hairMat2=silkHair(0xb2a6d2,0.48);
-  /* opaque fringe: a translucent one let the pale head show through
-     and read as a bald patch */
-  fringeMat=silkHair(0xcfc6e6,0.44);
+  var hairMat=silkHair(0xcfc6e6,0.16),hairMat2=silkHair(0xb2a6d2,0.2);
+  /* opaque fringe in exactly the cap's finish, so panel and cap
+     read as one smooth mass with no seam between them */
+  fringeMat=silkHair(0xcfc6e6,0.16);
   avatarHairMats=[hairMat,hairMat2,fringeMat];
   var inkMat=new THREE.MeshBasicMaterial({color:0x6b6086,side:THREE.BackSide});
   function outlined(mesh,s){
@@ -3360,56 +3534,91 @@ avatar.add(avatarBody);scene.add(avatar);
       mat(0xf0bcc4,0.93),s*0.285,1.302,0.072,avatarBody,0,0.3);
     earIn.rotation.z=s*-1.26;
   });
-  /* big eyes with coloured iris, pupil and highlights, and no
-     upper lash line: scaled to 118% and set a little lower on
-     the face (doll proportions). The eye tilt is kept nearly
-     level so the outer corners do not droop into a worried
-     look; the expression stays calm and neutral. */
+  /* doll eyes: a strongly upturned (かなりつり目), horizontally
+     elongated white of the eye, with the round glass iris set
+     into it so white shows at both corners — like a porcelain
+     doll's inset glass eyes, not a coloured disc on the face.
+     No lash line and no rim line under the eye at all: the
+     white meets the skin bare, top and bottom. The whole eye
+     is scaled to 118% and set a little lower on the face
+     (doll proportions), turned a touch to follow the head's
+     curve so the outer corner hugs the cheek. */
   [-1,1].forEach(function(s){
-    var eye=new THREE.Group();eye.position.set(s*0.1,1.295,0.232);eye.rotation.z=s*-0.03;avatarBody.add(eye);
+    var eye=new THREE.Group();eye.position.set(s*0.105,1.295,0.238);
+    eye.rotation.y=s*0.18;avatarBody.add(eye);
     var eyeIn=new THREE.Group();eyeIn.scale.setScalar(1.18);eye.add(eyeIn);
-    var white=part(new THREE.SphereGeometry(0.064,18,14),
-      new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.14,
+    /* the white: a flattened sphere pinched toward both corners
+       into a sharp almond, stretched sideways, its outer corner
+       swept well up into a point and the inner corner dropped
+       low — the strong upturn of the reference, where both the
+       upper and lower edges of the white slant up toward the
+       outer corner. Only the white is slanted; the iris and
+       its tall pupil stay upright inside it. No outline copy
+       behind it, so there is no line under the eye. */
+    var whiteGeo=new THREE.SphereGeometry(0.064,32,22);
+    var wPos=whiteGeo.attributes.position;
+    for(var wi=0;wi<wPos.count;wi++){
+      var wx=wPos.getX(wi),wy=wPos.getY(wi),wz=wPos.getZ(wi);
+      var wu=wx/0.064;
+      var wOuter=Math.max(0,s*wu),wInner=Math.max(0,-s*wu);
+      /* pinch harder toward the corners so both ends come to
+         points, the outer one especially sharp */
+      var wTaper=1-0.52*Math.pow(Math.abs(wu),3.5);
+      /* flatten the lower half a little more than the upper, so
+         the bottom edge runs straighter and the eye never
+         reads as a round disc with a line beneath it */
+      var wSquash=wy<0?0.84:0.96;
+      /* bend the almond around the cheek: the outer corner
+         wraps back, the inner corner stays forward, so neither
+         floats off the face nor sinks into it */
+      wPos.setXYZ(wi,wx*1.32,
+        wy*wTaper*wSquash
+          +0.064*(0.42*Math.pow(wOuter,2.2)-0.16*wInner*wInner),
+        wz*0.36-(0.04*wOuter*wOuter-0.008*wInner*wInner));
+    }
+    whiteGeo.computeVertexNormals();
+    var white=part(whiteGeo,
+      new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.16,
         clearcoat:0.7,clearcoatRoughness:0.12,specularIntensity:0.9,
-        envMapIntensity:1.0,emissive:0xffffff,emissiveIntensity:0.16}),
-      0,0,-0.008,eyeIn);
-    white.scale.set(1.0,1.08,0.34);
-    var iris=part(new THREE.SphereGeometry(0.064,24,18),irisMat,0,-0.006,0.006,eyeIn);
-    iris.scale.set(1.0,1.06,0.4);
-    var pupil=part(new THREE.SphereGeometry(0.026,14,10),
-      new THREE.MeshPhysicalMaterial({color:0x232c52,roughness:0.08,
-        clearcoat:1,clearcoatRoughness:0.08,envMapIntensity:1.6}),
-      0,-0.004,0.02,eyeIn);
-    pupil.scale.set(1.0,1.08,0.4);
+        envMapIntensity:1.0,emissive:0xffffff,emissiveIntensity:0.14}),
+      0,0,-0.004,eyeIn);
+    white.castShadow=false;
+    /* the glass iris, round and a little smaller than the white
+       is tall, set a hair toward the nose and up, so the white
+       reads at both corners and the gaze stays calm */
+    var irisX=0,irisY=-0.002;
+    var iris=part(new THREE.SphereGeometry(0.051,24,18),irisMat,
+      irisX,irisY,0.004,eyeIn);
+    iris.scale.set(0.96,0.98,0.42);iris.castShadow=false;
+    /* tall cat-like pupil embedded in the middle of the iris:
+       narrow across, long up-down, its tips tapering into the
+       iris surface, in a deeper shade of the iris colour */
+    var pupil=part(new THREE.SphereGeometry(0.022,18,14),pupilMat,
+      irisX,irisY,0.021,eyeIn);
+    pupil.scale.set(0.46,1.55,0.35);pupil.castShadow=false;
     /* glass dome over the iris: its own reflected highlight is
        what makes the eye read as a glass bead, not a sticker */
-    var dome=part(new THREE.SphereGeometry(0.066,24,18),eyeGlassMat,
-      0,-0.006,0.009,eyeIn);
-    dome.scale.set(1.0,1.06,0.42);dome.castShadow=false;dome.renderOrder=3;
-    /* kyuru-kyuru highlights: big sparkle, small sparkle, star, lower glow */
-    part(new THREE.SphereGeometry(0.017,12,10),
-      new THREE.MeshBasicMaterial({color:0xffffff}),-0.017,0.03,0.028,eyeIn);
-    part(new THREE.SphereGeometry(0.009,10,8),
-      new THREE.MeshBasicMaterial({color:0xffffff}),0.02,-0.028,0.028,eyeIn);
-    var crossMat=new THREE.MeshBasicMaterial({color:0xffffff});
-    part(new THREE.BoxGeometry(0.009,0.052,0.006),crossMat,0.008,0.012,0.03,eyeIn);
-    part(new THREE.BoxGeometry(0.034,0.009,0.006),crossMat,0.008,0.02,0.03,eyeIn);
-    part(new THREE.OctahedronGeometry(0.008),crossMat,-0.028,-0.018,0.028,eyeIn);
-    var glow=part(new THREE.SphereGeometry(0.02,12,8),
-      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55}),
-      0,-0.052,0.024,eyeIn);
-    glow.scale.set(1.3,0.55,0.35);
-    var lowerLash=part(new THREE.TorusGeometry(0.052,0.0042,6,18,Math.PI*0.7),
-      mat(0x8a84a8,0.8),0,-0.01,0.01,eyeIn);
-    lowerLash.rotation.z=Math.PI*1.15;lowerLash.scale.set(1.05,1.05,1);
-    /* brow: nearly level and parallel, with only the faintest
-       arch, so the face reads calm rather than worried. Thin
-       and pale, like a translucent doll brow. The z values sit
-       on the head's surface (the old line was buried inside
-       the head and never showed). No cheek blush: the matte
-       porcelain skin stays bare. */
-    tube([[s*0.045,1.451,0.267],[s*0.1,1.456,0.253],[s*0.152,1.452,0.228]],
-      0.0038,mat(0xa8a0c4,0.9),avatarBody);
+    var dome=part(new THREE.SphereGeometry(0.053,24,18),eyeGlassMat,
+      irisX,irisY,0.006,eyeIn);
+    dome.scale.set(0.96,0.98,0.44);dome.castShadow=false;dome.renderOrder=3;
+    /* round, pale highlights layered over the pupil — soft
+       discs, no cross sparkle */
+    function eyeHighlight(r,opacity,x,y){
+      var hl=part(new THREE.SphereGeometry(r,16,12),
+        new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
+          opacity:opacity,depthWrite:false}),irisX+x,irisY+y,0.03,eyeIn);
+      hl.scale.set(1,1,0.3);hl.castShadow=false;hl.renderOrder=4;
+      return hl;
+    }
+    eyeHighlight(0.014,0.78,-0.015,0.024);  /* big soft round light */
+    eyeHighlight(0.008,0.62,0.017,-0.026);  /* smaller, lower right */
+    eyeHighlight(0.005,0.5,0.023,0.013);    /* tiny, upper right */
+    var glow=part(new THREE.SphereGeometry(0.017,12,8),
+      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.4}),
+      irisX,irisY-0.045,0.022,eyeIn);
+    glow.scale.set(1.3,0.55,0.35);glow.castShadow=false;glow.renderOrder=4;
+    /* no brows at all, and no cheek blush: the matte porcelain
+       skin stays bare under the low fringe */
     eyeGroups.push(eye);
   });
   part(new THREE.SphereGeometry(0.007,8,6),mat(0xd9a183,0.7),0,1.232,0.238);
@@ -3888,202 +4097,205 @@ avatar.add(avatarBody);scene.add(avatar);
       oBow(arm,(i?1:-1)*0.06,-0.24,0.05,0.65,oWine2);
     });
   })();
-  /* ---- hair base, worn under every hairstyle ----
-     One shell wrapping the whole skull (crown, back and sides), so no
-     style can leave a bald patch or a white gap where its own cap
-     falls short of the head. The front is cut away along the hairline
-     so the face, brows and eyes stay clear; each style's fringe and
-     strands then sit on top of this base. */
+  /* ---- hair shell, worn with every hairstyle ----
+     ONE continuous surface for crown, fringe, back and sides:
+     a single ellipsoid shell hugging the skull, cut away at
+     the front along one smooth arc just above the eyes, so
+     the fringe is the shell's own lower edge and the surface
+     flows from the fringe over the crown with no break.
+     (Stacked fringe/cap domes each caught their own band of
+     gloss and read as three kagami-mochi tiers — never layer
+     domes over this shell; styles add only locks, tails and
+     spikes below or behind it.) No brows under the fringe:
+     the edge sits at y≈1.43 in the middle, just above the
+     eye tops, following the head's contour, smooth and glossy
+     like a helmet. */
   hairMat.side=THREE.DoubleSide;
   (function(){
-    var geo=new THREE.SphereGeometry(1,56,40);
-    var pos=geo.attributes.position;
-    for(var i=0;i<pos.count;i++)
-      pos.setXYZ(i,pos.getX(i)*0.302,pos.getY(i)*0.348,pos.getZ(i)*0.297);
-    var idx=geo.index.array,keep=[];
-    for(var t=0;t<idx.length;t+=3){
-      var cx=0,cy=0,cz=0;
-      for(var v=0;v<3;v++){
-        var vi=idx[t+v];
-        cx+=pos.getX(vi)/3;cy+=pos.getY(vi)/3;cz+=pos.getZ(vi)/3;
-      }
-      var wy=cy+1.445,wz=cz-0.035;
-      var hairline=1.512-0.52*cx*cx;
-      if(wz>0.05&&wy<hairline)continue;   /* face opening */
-      keep.push(idx[t],idx[t+1],idx[t+2]);
+    /* parametric ellipsoid grid whose lower edge is one smooth
+       curve: high across the forehead (the fringe edge, just
+       above the eyes), sweeping down around the sides and
+       back. Building the edge into the grid keeps it a clean
+       arc — cutting triangles out of a sphere left a sawtooth
+       fringe. Azimuth a=0 is the front. */
+    function smooth(a,b,x){
+      var t=Math.min(1,Math.max(0,(x-a)/(b-a)));
+      return t*t*(3-2*t);
     }
-    geo.setIndex(keep);geo.computeVertexNormals();
-    part(geo,hairMat,0,1.445,-0.035,avatarBody,1.025);
+    /* sideExtra/backExtra: how much further the edge sweeps
+       down at the sides and back. The normal shell ends below
+       the chin at the sides; the very-short shell ends at
+       ear height (y≈1.29) all round, fringe unchanged. */
+    function buildShell(sideExtra,backExtra){
+      var cols=128,rows=56,verts=[],uvs=[],index=[];
+      for(var j=0;j<=rows;j++){
+        for(var i=0;i<=cols;i++){
+          var a=(i/cols)*Math.PI*2-Math.PI;
+          var aa=Math.abs(a);
+          var pMax=1.689+sideExtra*smooth(0.75,1.35,aa)
+            +backExtra*smooth(1.35,2.7,aa);
+          var p=0.001+(pMax-0.001)*(j/rows);
+          verts.push(0.31*Math.sin(p)*Math.sin(a),
+            0.355*Math.cos(p),
+            0.315*Math.sin(p)*Math.cos(a));
+          /* uv is required: the hair material's anisotropy
+             derives its direction from it, and without uv the
+             sides of the shell shade black */
+          uvs.push(i/cols,j/rows);
+        }
+      }
+      for(var jj=0;jj<rows;jj++){
+        for(var ii=0;ii<cols;ii++){
+          var q=jj*(cols+1)+ii;
+          index.push(q,q+cols+1,q+1,q+1,q+cols+1,q+cols+2);
+        }
+      }
+      var geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',
+        new THREE.Float32BufferAttribute(verts,3));
+      geo.setAttribute('uv',
+        new THREE.Float32BufferAttribute(uvs,2));
+      geo.setIndex(index);geo.computeVertexNormals();
+      return part(geo,hairMat,0,1.45,-0.035,avatarBody,1.025);
+    }
+    hairShellNormal=buildShell(0.72,0.38);
+    hairShellVeryShort=buildShell(0.32,0.05);
+    hairShellVeryShort.visible=false;
   })();
-  /* ---- face-framing layer, worn with every hairstyle ----
-     Fuller hair around the face: a longer, bundled fringe whose
-     wavy tips reach the brows, cheek locks framing the face
-     down to the chin, and an outer lock along the head's
-     outline to the shoulders. Shared by all styles so the
-     amount around the face stays the same, while each style's
-     own cap, tail or spikes keep its character. The elf ears
-     (tips at x=+-0.47) stay outside all of it, and the outer
-     lock sits behind the ear so earrings stay in front.
-     Alternate bundles use the darker hairMat2 so the strands
-     read as separate locks; both follow the hair colour. */
+  /* ---- face-framing locks, worn with every hairstyle ----
+     One smooth cheek lock on each side down past the chin,
+     its top buried inside the shell so it grows out of the
+     same mass. Shared by all styles so the amount around the
+     face stays the same, while each style's own tail or
+     spikes keep its character. The elf ears (tips at
+     x=+-0.47) stay outside all of it. Hidden for the
+     very-short style (hair ends at ear height) and for
+     the wolf cut, whose side hair is thin strands instead. */
   (function(){
-    var g=new THREE.Group();avatarBody.add(g);
-    /* fringe bundles: overlapping tapered points leaning back
-       into the cap at the top, tips wavering between y=1.46
-       and 1.51, just above the brows (y=1.453) */
-    [-0.19,-0.127,-0.063,0,0.063,0.127,0.19].forEach(function(dx,i){
-      var tipY=1.452+((i%2)?0.028:0)+(Math.abs(dx)>0.15?0.014:0);
-      var bundle=softPart([[0.014,-0.165],[0.032,-0.125],[0.042,-0.04],
-        [0.044,0.05],[0.038,0.12],[0.02,0.16],[0.001,0.175]],
-        i%2?hairMat2:fringeMat,dx,tipY+0.17,0.26-1.1*dx*dx,g,1.03,0.5);
-      bundle.rotation.x=-0.18;
-      bundle.rotation.z=dx*0.5;
-    });
-    function lock(x,z,topY,tipY,r,material,tilt){
+    var g=new THREE.Group();avatarBody.add(g);faceLockGroup=g;
+    function lock(x,z,topY,tipY,r,tilt){
       var len=topY-tipY;
-      var profile=[[0.001,-0.5],[r*0.42,-0.43],[r*0.72,-0.28],
-        [r*0.92,-0.08],[r,0.14],[r*0.9,0.32],[r*0.55,0.45],
+      var profile=[[0.001,-0.5],[r*0.5,-0.44],[r*0.82,-0.3],
+        [r*0.97,-0.08],[r,0.14],[r*0.92,0.32],[r*0.6,0.45],
         [0.001,0.5]].map(function(q){
           return [q[0],q[1]*len];});
-      var body=softPart(profile,material,x,(topY+tipY)/2,z,g,1.04,0.55);
+      var body=softPart(profile,hairMat,x,(topY+tipY)/2,z,g,0,0.62);
       body.rotation.z=tilt;
     }
     [-1,1].forEach(function(s){
-      /* cheek lock framing the cheek, point at chin level */
-      lock(s*0.25,0.12,1.6,0.98,0.042,hairMat,-s*0.05);
-      /* thinner darker strand layered along its inner edge */
-      lock(s*0.205,0.155,1.56,1.04,0.03,hairMat2,-s*0.03);
-      /* outer lock along the head outline, behind the ear */
-      lock(s*0.305,-0.04,1.58,1.0,0.034,hairMat,-s*0.02);
+      /* one cheek lock framing the cheek, smooth point below
+         the chin, its top buried inside the hair shell */
+      lock(s*0.238,0.1,1.56,0.97,0.074,-s*0.04);
     });
   })();
-  /* ---- hairstyles ---- */
+  /* ---- hairstyles ----
+     Every style shares the one hair shell above for crown and
+     fringe — no per-style cap or fringe dome layered over it,
+     or the gloss breaks into horizontal tiers. Styles differ
+     only in what hangs below or behind the shell: lathed
+     locks, tails and spikes whose bases are buried in the
+     shell, so the whole head of hair reads as a single
+     helmet-like mass. Only the shared shell carries the
+     silhouette outline. */
   function capAndFringe(g,fringeY){
-    var cap=part(new THREE.SphereGeometry(0.288,28,20),hairMat,0,1.48,-0.06,g,1.03);
-    cap.scale.set(0.97,1.0,0.98);
-    var fringe=part(new THREE.SphereGeometry(0.185,24,16),fringeMat,0,fringeY-0.048,0.17,g,1.03);
-    fringe.scale.set(1.3,0.72,0.58);
-    [-0.12,0,0.12].forEach(function(dx,i){
-      var point=part(new THREE.ConeGeometry(0.05,0.15,10),fringeMat,dx,fringeY-0.13,0.235,g);
-      point.rotation.x=Math.PI;point.scale.z=0.5;
-    });
+    /* intentionally empty: the shared shell is the cap and
+       fringe for every style (see above) */
   }
+  /* one smooth lock: lathed, plump at the top, tapering to a
+     soft rounded point — never a jagged bundle */
   function strand(g,x,y,z,len,r,tiltZ){
-    var s=part(new THREE.CylinderGeometry(r,r*0.45,len,14),hairMat,x,y,z,g,1.05);
+    var profile=[[0.001,-0.5],[r*0.52,-0.44],[r*0.85,-0.3],
+      [r,-0.05],[r*0.96,0.25],[r*0.72,0.45],[0.001,0.5]].map(function(q){
+        return [q[0],q[1]*len];});
+    var s=softPart(profile,hairMat,x,y,z,g,0,0.64);
     s.rotation.z=tiltZ||0;
-    var tip=part(new THREE.SphereGeometry(r*0.48,12,10),hairMat,
-      x-Math.sin(tiltZ||0)*len/2,y-len/2,z,g);
-    tip.scale.y=1.5;
     return s;
   }
-  /* long */
+  /* one smooth spike for the spiky styles: a lathed teardrop
+     with a fine point, its wide base buried in the cap so the
+     spike grows out of the helmet instead of sitting on it */
+  function spike(g,x,y,z,len,r,rz,rx,material){
+    var profile=[[0.001,-0.5],[r*0.88,-0.42],[r,-0.15],
+      [r*0.74,0.14],[r*0.4,0.36],[0.001,0.5]].map(function(q){
+        return [q[0],q[1]*len];});
+    var s=softPart(profile,material||hairMat,x,y,z,g,0,0.72);
+    s.rotation.z=rz||0;s.rotation.x=rx||0;
+    return s;
+  }
+  /* long: one smooth back panel flowing from the cap */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.long=g;
     capAndFringe(g,1.615);
-    var back=part(new THREE.CylinderGeometry(0.24,0.19,0.78,24),hairMat,0,1.04,-0.16,g,1.03);
-    back.scale.z=0.55;
-    var backTip=part(new THREE.SphereGeometry(0.175,20,14),hairMat,0,0.66,-0.145,g);
-    backTip.scale.set(1,0.75,0.55);
-    strand(g,-0.235,1.13,0.06,0.62,0.06,0.05);
-    strand(g,0.235,1.13,0.06,0.62,0.06,-0.05);
+    strand(g,0,1.02,-0.155,0.92,0.235,0);
+    strand(g,-0.24,1.13,0.04,0.64,0.072,0.05);
+    strand(g,0.24,1.13,0.04,0.64,0.072,-0.05);
   })();
-  /* bob */
+  /* bob: the shared shell plus one smooth back panel ending
+     around the chin — no second shell over the crown */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.medium=g;
-    var shell=part(new THREE.SphereGeometry(0.305,30,22),hairMat,0,1.37,-0.105,g,1.03);
-    shell.scale.set(0.99,1.14,1.0);
-    var fringe=part(new THREE.SphereGeometry(0.185,24,16),fringeMat,0,1.538,0.17,g,1.03);
-    fringe.scale.set(1.3,0.72,0.58);
-    [-0.12,0,0.12].forEach(function(dx){
-      var point=part(new THREE.ConeGeometry(0.05,0.14,10),hairMat,dx,1.47,0.235,g);
-      point.rotation.x=Math.PI;point.scale.z=0.5;
-    });
-    /* no hem torus here: it read as a strange ring around the neck */
+    strand(g,0,1.22,-0.155,0.5,0.225,0);
   })();
-  /* wolf: spiky layered top, longer strands at the back */
+  /* wolf cut, after the reference sketches: the shared shell
+     stays one smooth helmet from crown to fringe (no crest,
+     no top spikes), and the wolf character is all in what
+     hangs below it — thin pointed side strands beside the
+     face down to the shoulders, and at the back layered
+     pointed bundles in a V, the centre longest reaching the
+     waist, the sides stepping up. Every bundle is a smooth
+     lathed volume in the one glossy material, bases buried
+     in the shell; the elf ears stay outside the side strands. */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.wolf=g;
     capAndFringe(g,1.575);
-    [-0.16,-0.05,0.06,0.17].forEach(function(dx,i){
-      var spike=part(new THREE.ConeGeometry(0.055,0.2,9),hairMat,dx,1.72-(i%2)*0.03,-0.04,g,1.04);
-      spike.rotation.z=dx*1.6;spike.rotation.x=-0.25;
-    });
-    strand(g,-0.245,1.18,0.05,0.44,0.058,0.1);
-    strand(g,0.245,1.18,0.05,0.44,0.058,-0.1);
-    strand(g,-0.17,1.12,-0.16,0.56,0.07,0.06);
-    strand(g,0.17,1.12,-0.16,0.56,0.07,-0.06);
-    strand(g,0,1.1,-0.21,0.6,0.085,0);
-  })();
-  /* mens: spiky tips flicking outward */
-  (function(){
-    var g=new THREE.Group();avatarBody.add(g);hairGroups.mens=g;
-    var cap=part(new THREE.SphereGeometry(0.29,28,20),hairMat,0,1.52,-0.06,g,1.03);
-    cap.scale.set(0.98,0.95,0.98);
-    var fringe=part(new THREE.SphereGeometry(0.185,24,16),fringeMat,0,1.574,0.16,g,1.03);
-    fringe.scale.set(1.3,0.64,0.56);fringe.rotation.z=0.1;
-    /* fringe spikes pointing down-out */
-    [-0.17,-0.09,0,0.09,0.17].forEach(function(dx,i){
-      var spike=part(new THREE.ConeGeometry(0.042,0.17,9),fringeMat,
-        dx,1.477-(i%2)*0.025,0.23,g);
-      spike.rotation.x=Math.PI;spike.rotation.z=dx*2.4;spike.scale.z=0.5;
-    });
-    /* top spikes standing up */
-    [-0.15,-0.05,0.06,0.16].forEach(function(dx,i){
-      var spike=part(new THREE.ConeGeometry(0.055,0.22,9),hairMat,
-        dx,1.78-(i%2)*0.03,-0.05,g,1.04);
-      spike.rotation.z=dx*2.2;spike.rotation.x=-0.3;
-    });
-    /* side + back tips flicking outward */
     [-1,1].forEach(function(s){
-      [[0.26,1.44,0.06,1.15],[0.28,1.3,0.02,1.45],[0.26,1.18,-0.08,1.7],
-       [0.2,1.34,-0.18,1.3],[0.12,1.22,-0.24,1.55]].forEach(function(sp){
-        var spike=part(new THREE.ConeGeometry(0.05,0.2,9),hairMat,
-          s*sp[0],sp[1],sp[2],g,1.04);
-        spike.rotation.z=s*-sp[3];
-      });
-      strand(g,s*0.24,1.3,0.08,0.26,0.05,s*-0.28);
+      /* thin side strand, tip flicked a little outward */
+      spike(g,s*0.285,1.13,0.06,0.64,0.046,Math.PI-s*0.13,0);
+      /* shorter, finer strand just inside it, for the layer */
+      spike(g,s*0.252,1.17,0.09,0.5,0.032,Math.PI-s*0.06,0);
+      /* back bundles stepping up toward the sides */
+      spike(g,s*0.255,1.19,-0.1,0.6,0.066,Math.PI-s*0.1,0.08);
+      spike(g,s*0.165,1.14,-0.16,0.74,0.09,Math.PI-s*0.05,0.08);
     });
-    var nape=part(new THREE.SphereGeometry(0.22,20,14),hairMat,0,1.32,-0.14,g);
-    nape.scale.set(1,0.85,0.6);
+    /* the long centre back bundle: the point of the V */
+    spike(g,0,1.07,-0.19,0.94,0.155,Math.PI,0.06);
+    spike(g,0,1.16,-0.22,0.72,0.11,Math.PI,0.1);
   })();
-  /* short */
+  /* very short: hair ending at ear height (y≈1.29) all
+     round — the short shell above, no cheek locks, nothing
+     hanging below it. The elf ears poke out under its edge.
+     Selecting it swaps the shell and hides the locks (see
+     the hair-style buttons). */
+  (function(){
+    var g=new THREE.Group();avatarBody.add(g);hairGroups.veryshort=g;
+  })();
+  /* short: just the shared shell, neat and helmet-like, with
+     short side locks and a short back panel below it */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.short=g;
-    var cap=part(new THREE.SphereGeometry(0.29,28,20),hairMat,0,1.5,-0.065,g,1.03);
-    cap.scale.set(0.97,0.96,0.98);
-    var fringe=part(new THREE.SphereGeometry(0.185,24,16),fringeMat,0,1.553,0.165,g,1.03);
-    fringe.scale.set(1.32,0.66,0.56);
-    [-0.16,-0.055,0.055,0.16].forEach(function(dx,i){
-      var spike=part(new THREE.ConeGeometry(0.045,0.16,9),hairMat,dx,1.472-(i%2)*0.02,0.23,g);
-      spike.rotation.x=Math.PI;spike.rotation.z=dx*1.2;spike.scale.z=0.5;
-    });
-    strand(g,-0.24,1.32,0.03,0.26,0.052,0.08);
-    strand(g,0.24,1.32,0.03,0.26,0.052,-0.08);
-    var nape=part(new THREE.SphereGeometry(0.2,20,14),hairMat,0,1.3,-0.13,g);
-    nape.scale.set(1,0.85,0.6);
+    strand(g,-0.24,1.32,0.03,0.28,0.062,0.08);
+    strand(g,0.24,1.32,0.03,0.28,0.062,-0.08);
+    strand(g,0,1.3,-0.155,0.3,0.19,0);
   })();
-  /* ponytail */
+  /* ponytail: one smooth tail flowing from the tie */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.pony=g;
     capAndFringe(g,1.59);
-    strand(g,-0.235,1.24,0.05,0.36,0.055,0.05);
-    strand(g,0.235,1.24,0.05,0.36,0.055,-0.05);
+    strand(g,-0.24,1.24,0.04,0.38,0.064,0.05);
+    strand(g,0.24,1.24,0.04,0.38,0.064,-0.05);
     part(new THREE.SphereGeometry(0.055,14,10),mat(0xc9a86a,0.6),0,1.68,-0.21,g,1.06);
-    var tail=part(new THREE.CylinderGeometry(0.09,0.048,0.72,16),hairMat,0,1.3,-0.32,g,1.04);
-    tail.rotation.x=0.16;
-    var tip=part(new THREE.SphereGeometry(0.05,12,10),hairMat,0,0.9,-0.36,g);
-    tip.scale.y=1.6;
+    var tail=strand(g,0,1.28,-0.33,0.82,0.095,0);
+    tail.rotation.x=0.14;
   })();
-  /* twin tails with white ribbons */
+  /* twin tails with white ribbons: one smooth tail each side */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.twin=g;
     capAndFringe(g,1.585);
-    strand(g,-0.235,1.24,0.05,0.36,0.055,0.05);
-    strand(g,0.235,1.24,0.05,0.36,0.055,-0.05);
+    strand(g,-0.24,1.24,0.04,0.38,0.064,0.05);
+    strand(g,0.24,1.24,0.04,0.38,0.064,-0.05);
     [-1,1].forEach(function(s){
       part(new THREE.SphereGeometry(0.052,14,10),mat(0xfbfaf4,0.9),s*0.26,1.56,0,g,1.06);
-      strand(g,s*0.33,1.2,-0.02,0.68,0.085,s*-0.15);
-      strand(g,s*0.29,1.24,0.06,0.54,0.052,s*-0.09);
+      strand(g,s*0.335,1.18,-0.02,0.74,0.1,s*-0.14);
     });
   })();
   Object.keys(hairGroups).forEach(function(k){hairGroups[k].visible=(k==='long');});
@@ -4589,9 +4801,9 @@ function setPhotoBackground(id){
     c.arc(x+w/2,y+w/2,w/2,Math.PI,0);
     c.lineTo(x+w,y+h);c.closePath();
   }
-  function signText(c,text,x,y,size,color,glow){
+  function signText(c,text,x,y,size,color,glow,font){
     c.save();c.textAlign='center';c.textBaseline='middle';
-    c.font='700 '+size+'px "Hiragino Mincho ProN","Yu Mincho",serif';
+    c.font=font||('700 '+size+'px "Hiragino Mincho ProN","Yu Mincho",serif');
     if(glow){c.shadowColor=glow;c.shadowBlur=22;}
     c.fillStyle=color;c.fillText(text,x,y);c.restore();
   }
@@ -4662,85 +4874,14 @@ function setPhotoBackground(id){
     }
     c.beginPath();c.moveTo(0,588);c.lineTo(w,588);c.stroke();
   });
-  /* 喫茶雪国: pale-blue gingham, a snow window, and a table
-     with a coffee cup beside the avatar */
+  /* 喫茶雪国: pale-blue gingham check only — no shop name, no
+     coffee, no furniture, just the check pattern filling the
+     whole backdrop */
   backdrop('cafe',function(c,w,h){
     c.fillStyle='#f4fafe';c.fillRect(0,0,w,h);
     c.fillStyle='rgba(120,180,225,.38)';
     for(var gx=0;gx<w;gx+=96)c.fillRect(gx,0,48,h);
     for(var gy=0;gy<h;gy+=96)c.fillRect(0,gy,w,48);
-    c.fillStyle='#ffffff';
-    for(var sx=0;sx<=w;sx+=64){
-      c.beginPath();c.arc(sx,6,34,0,Math.PI);c.fill();
-    }
-    /* sign board, top centre */
-    c.fillStyle='#fffdf8';
-    c.beginPath();if(c.roundRect)c.roundRect(347,150,330,112,26);else c.rect(347,150,330,112);c.fill();
-    c.strokeStyle='#7ab2d8';c.lineWidth=7;c.stroke();
-    signText(c,'喫茶雪国',512,208,60,'#3a6a96');
-    /* round window with snow, left */
-    c.beginPath();c.arc(285,252,112,0,7);
-    c.fillStyle='#eaf4fc';c.fill();
-    c.strokeStyle='#ffffff';c.lineWidth=16;c.stroke();
-    c.strokeStyle='#a8cfe8';c.lineWidth=8;
-    c.beginPath();c.moveTo(285,144);c.lineTo(285,360);
-    c.moveTo(177,252);c.lineTo(393,252);c.stroke();
-    c.fillStyle='#ffffff';
-    for(var i=0;i<46;i++){
-      c.beginPath();
-      c.arc(195+Math.random()*180,162+Math.random()*180,3.4,0,7);c.fill();
-    }
-    /* floor */
-    c.fillStyle='#e8f0f6';c.fillRect(0,556,w,84);
-    c.strokeStyle='#c4d8e8';c.lineWidth=4;
-    for(var fx=0;fx<w;fx+=92){
-      c.beginPath();c.moveTo(fx,556);c.lineTo(fx-26,640);c.stroke();
-    }
-    /* little chair, left */
-    c.strokeStyle='#7ab2d8';c.lineWidth=11;c.lineCap='round';
-    c.beginPath();
-    c.moveTo(235,556);c.lineTo(235,424);c.moveTo(235,478);c.lineTo(331,478);
-    c.moveTo(331,478);c.lineTo(331,556);c.moveTo(235,424);c.lineTo(331,424);
-    c.stroke();
-    c.fillStyle='#f0b8cc';c.fillRect(229,466,108,16);
-    /* table with a coffee cup and cake, right of the avatar */
-    c.fillStyle='#ffffff';
-    c.beginPath();c.ellipse(742,486,142,26,0,0,7);c.fill();
-    c.strokeStyle='#a8cfe8';c.lineWidth=6;c.stroke();
-    c.fillStyle='#d8e8f4';c.fillRect(730,486,24,78);
-    c.beginPath();c.ellipse(742,568,58,10,0,0,7);c.fill();
-    /* coffee cup */
-    c.fillStyle='#ffffff';c.fillRect(654,436,86,42);
-    c.strokeStyle='#7ab2d8';c.lineWidth=6;c.strokeRect(654,436,86,42);
-    c.fillStyle='#6a4a30';c.fillRect(660,442,74,10);
-    c.beginPath();c.arc(752,457,18,-1.2,1.2);c.stroke();
-    c.beginPath();c.ellipse(697,486,58,9,0,0,7);
-    c.fillStyle='#ffffff';c.fill();c.stroke();
-    c.strokeStyle='rgba(122,178,216,.8)';c.lineWidth=6;c.lineCap='round';
-    [680,712].forEach(function(x){
-      c.beginPath();c.moveTo(x,420);
-      c.quadraticCurveTo(x-13,396,x,372);c.stroke();
-    });
-    /* cake slice on a plate */
-    c.beginPath();c.ellipse(828,484,52,9,0,0,7);
-    c.fillStyle='#ffffff';c.fill();
-    c.strokeStyle='#a8cfe8';c.stroke();
-    c.fillStyle='#f7e3b8';
-    c.beginPath();c.moveTo(796,482);c.lineTo(860,482);c.lineTo(828,440);
-    c.closePath();c.fill();
-    c.fillStyle='#f0a8bc';
-    c.beginPath();c.moveTo(812,462);c.lineTo(844,462);c.lineTo(828,440);
-    c.closePath();c.fill();
-    c.fillStyle='#c93a54';c.beginPath();c.arc(828,434,9,0,7);c.fill();
-    /* hearts */
-    c.fillStyle='#f0a8bc';
-    [[120,470],[660,180],[930,250]].forEach(function(p){
-      c.beginPath();
-      c.moveTo(p[0],p[1]+24);
-      c.bezierCurveTo(p[0]-34,p[1]-4,p[0]-18,p[1]-30,p[0],p[1]-12);
-      c.bezierCurveTo(p[0]+18,p[1]-30,p[0]+34,p[1]-4,p[0],p[1]+24);
-      c.fill();
-    });
   });
   /* バーレスク: red curtains, marquee bulbs, a neon sign and
      a red sofa beside the avatar */
@@ -4770,7 +4911,8 @@ function setPhotoBackground(id){
       c.fillStyle=bg2;c.beginPath();c.arc(bx2,by2,30,0,7);c.fill();
       c.fillStyle='#ffe6b0';c.beginPath();c.arc(bx2,by2,7,0,7);c.fill();
     }
-    signText(c,'バーレスク',512,248,64,'#ffb8d0','#ff5c96');
+    signText(c,'burlesque',512,248,76,'#ffb8d0','#ff5c96',
+      'italic 700 76px Georgia,"Times New Roman",serif');
     star4(c,238,248,17,'#f2d98c');star4(c,792,248,17,'#f2d98c');
     star4(c,168,330,12,'rgba(242,217,140,.8)');
     /* stage floor + spotlight pool */
@@ -5208,7 +5350,7 @@ filmWarm.position.set(2.5,2.35,-1.1);filmWarm.visible=false;scene.add(filmWarm);
 })();
 
 /* ---------- camera control ---------- */
-var target=new THREE.Vector3(HX-0.85,0.95,HZ-0.45);
+var target=new THREE.Vector3(HX-0.25,0.95,HZ-0.2);
 var sph={az:0.28,pol:1.1,dist:5.8};
 var camGoal=null,followCam=null;
 function applyCam(){
@@ -5219,7 +5361,7 @@ function applyCam(){
   camera.lookAt(target);
 }
 var VIEWS={
-  home:{t:[HX-0.85,0.95,HZ-0.45],az:0.28,pol:1.1,dist:5.8},
+  home:{t:[HX-0.25,0.95,HZ-0.2],az:0.28,pol:1.1,dist:6.1},
   street:{t:[7.0,1.1,10.5],az:0.55,pol:1.08,dist:18},
   all:{t:[5.0,0.75,9.0],az:0.74,pol:0.94,dist:26},
   door:{t:[4.3,1.25,2.05],az:-1.15,pol:1.28,dist:4.6},
@@ -5300,6 +5442,16 @@ function tapAt(cx,cy){
   if(dressScreen)return;   /* on a try-on screen, only the panel acts */
   var ndc=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);
   ray.setFromCamera(ndc,camera);
+  /* while a home action runs (sleeping, cocoa, brushing) canvas
+     taps never become a walk, a meow or a record toggle: the only
+     tap that does anything is waking up, on the bed / cat / avatar */
+  if(avatarLoc==='home'&&homeAction){
+    /* asleep: any tap on the room wakes her up (the bed, the cat
+       and the avatar all invite it, and a missed tap never leaves
+       her stuck asleep) */
+    if(homeSleeping)wakeHome();
+    return;
+  }
   /* the cat and the doors come first, so their taps never become
      a three-step floor walk */
   if(avatarLoc==='home'&&homeCat&&ray.intersectObject(homeCat.g,true).length){
@@ -5309,6 +5461,24 @@ function tapAt(cx,cy){
      front of it, still wins taps that land on the cat) */
   if(avatarLoc==='home'&&recordGroup&&ray.intersectObject(recordGroup,true).length){
     toggleMusic(true,true);return;
+  }
+  /* home furniture: bed = sleep, cocoa cup = drink, mirror = brush
+     hair. Checked before the door and any floor walk, so these taps
+     never turn into a three-step stroll */
+  if(avatarLoc==='home'&&!avatarBusy){
+    if(homeBedGroup&&ray.intersectObject(homeBedGroup,true).length){
+      startHomeAction('sleep');return;
+    }
+    if(homeCupGroup&&ray.intersectObject(homeCupGroup,true).length){
+      startHomeAction('cocoa');return;
+    }
+    if(homeMirrorGroup&&ray.intersectObject(homeMirrorGroup,true).length){
+      startHomeAction('brush');return;
+    }
+    if(homeTableTop&&ray.intersectObject(homeTableTop,false).length){
+      setStatus('テーブルセットだよ。コップをタップするとココアが飲めるね。');
+      return;
+    }
   }
   if(avatarLoc==='home'&&ray.intersectObjects(homeDoorMeshes,false).length){
     if(!avatarBusy)goDestination('enter');
@@ -5372,10 +5542,10 @@ function tapAt(cx,cy){
       var tx=THREE.MathUtils.clamp(groundPt.x,5.95,10.55);
       var tz=THREE.MathUtils.clamp(groundPt.z,-2.3,21.9);
       if(tx<6.5&&tz>0.9&&tz<3.3){
-        /* tapped by the shop door: walk up and go in */
-        queuePath([{x:7.0,z:2.1,status:'夜光昼夢のドアへ。'}].concat(enterShopPoints()),
-          arriveAt('shop','入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。',
-            camFollow(0.55,1.08,6.2),-0.7));
+        /* tapped by the shop door: walk up, open it, and the
+           interior scene takes over */
+        queuePath([{x:7.0,z:2.1,status:'夜光昼夢のドアへ。'}].concat(doorApproachPoints()),
+          function(){enterShopScene(null);});
         return;
       }
       if(Math.hypot(tx-avatar.position.x,tz-avatar.position.z)>0.35){
@@ -5397,15 +5567,15 @@ function tapAt(cx,cy){
     var floorPt=new THREE.Vector3();
     if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),floorPt))return;
     if(avatarLoc==='home'){
-      var hx=THREE.MathUtils.clamp(floorPt.x,HX-2.7,HX+2.7);
-      var hz=THREE.MathUtils.clamp(floorPt.z,HZ-2.3,HZ+2.5);
+      var hx=THREE.MathUtils.clamp(floorPt.x,HX-2.35,HX+2.35);
+      var hz=THREE.MathUtils.clamp(floorPt.z,HZ-1.8,HZ+1.9);
       if(Math.hypot(hx-avatar.position.x,hz-avatar.position.z)>0.3){
         var homeDest=threeStepTarget(hx,hz,1.6);
         queuePath([{x:homeDest.x,z:homeDest.z,speed:1.6,maxTravel:homeDest.maxTravel,
-          free:{bounds:[HX-2.7,HX+2.7,HZ-2.3,HZ+2.5],
-            obstacles:[[HX-1.9,HZ-2.35,0.85],[HX+2.05,HZ-1.5,1.15],[HX+2.55,HZ+0.9,0.85],
-              [HX+0.08,HZ-0.62,0.34],[HX+0.38,HZ-1.48,0.52],
-              [HX-2.6,HZ+0.4,0.75],[HX-2.5,HZ-2.5,0.45],[HX+2.6,HZ+2.3,0.5]]},
+          free:{bounds:[HX-2.35,HX+2.35,HZ-1.8,HZ+1.9],
+            obstacles:[[HX-0.85,HZ-1.53,0.78],[HX+0.38,HZ-1.48,0.52],
+              [HX+2.02,HZ-1.53,0.36],[HX+1.72,HZ+0.1,0.72],[HX+1.72,HZ+1.55,0.72],
+              [HX+0.82,HZ-0.78,0.34],[HTX,HTZ,0.62],[HTX-0.56,HTZ,0.4]]},
           status:'おうちの中を3歩てくてく……'}],
           arriveAt('home','今日はどんなヘアメイクで出かける？',null,avatarHeading));
       }
@@ -5956,9 +6126,11 @@ function openBookshelfLink(){
 var statusEl=document.getElementById('avatarStatus');
 function setStatus(t){statusEl.textContent=t;}
 var navBtns={enter:document.getElementById('goEnter'),rack:document.getElementById('goRack'),
-  mirror:document.getElementById('goMirror'),outside:document.getElementById('goOutside')};
+  mirror:document.getElementById('goMirror'),outside:document.getElementById('goOutside'),
+  warp:document.getElementById('goShopWarp')};
 function updateNav(){
-  navBtns.enter.textContent=avatarBusy?'移動中…':
+  navBtns.enter.textContent=homeSleeping?'おやすみ中':
+    avatarBusy?'移動中…':
     avatarLoc==='home'?'外出':
     avatarLoc==='street'?'夜光昼夢へ行く':'入店中';
   navBtns.outside.textContent=avatarLoc==='street'?'帰宅':'外へ出る';
@@ -5979,6 +6151,11 @@ function updateNav(){
   navBtns.rack.style.display='none';
   navBtns.mirror.style.display='none';
   navBtns.outside.style.display=(atHome||dressScreen)?'none':'';
+  /* street only, right beside 帰宅: warp straight to the shop
+     front, tappable even with the panel folded */
+  navBtns.warp.style.display=(avatarLoc==='street'&&!dressScreen)?'':'none';
+  navBtns.warp.disabled=avatarBusy;
+  navBtns.warp.classList.add('on');
   document.querySelector('.bar').style.display='none';
   document.body.classList.toggle('at-home',atHome);
   /* dedicated try-on screens: もどる plus that screen's choices */
@@ -5989,7 +6166,7 @@ function updateNav(){
   document.getElementById('avatarWho').textContent=
     dressScreen==='mirror'?'✦ 鏡の前で試着':
     dressScreen==='rack'?'✦ 服の着せ替え':
-    dressScreen==='photo'?'✦ フォトスペース':'✦ アバター';
+    dressScreen==='photo'?'✦ フォトスペース':'✦ あなた';
   if(!atHome)document.getElementById('customChoices').hidden=true;
   document.getElementById('outfitChoices').hidden=dressScreen!=='rack';
   document.getElementById('accChoices').hidden=dressScreen!=='mirror';
@@ -6007,6 +6184,8 @@ EYES.forEach(function(e,i){
   b.innerHTML='<span class="swatch" style="background:'+e[2]+'"></span>';
   b.addEventListener('click',function(){
     irisMat.color.setHex(e[1]);irisMat.emissive.setHex(e[1]);
+    pupilMat.color.setHex(e[1]).multiplyScalar(0.3);
+    pupilMat.emissive.copy(pupilMat.color);
     eyeRow.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
     burstSparkle();
     if(!avatarBusy)setStatus('目の色は'+e[0]+'。'+
@@ -6033,13 +6212,17 @@ HAIR_COLORS.forEach(function(c,i){
   });
   hairColorRow.appendChild(b);
 });
-var HAIRS=[['long','ロングヘア'],['medium','ミディアム'],['wolf','ウルフ'],['short','ショート'],['mens','ツンツン'],['pony','ポニーテール'],['twin','ツインテール']];
+var HAIRS=[['long','ロングヘア'],['medium','ミディアム'],['wolf','ウルフ'],['short','ショート'],['veryshort','ベリーショート'],['pony','ポニーテール'],['twin','ツインテール']];
 var hairRow=document.getElementById('hairChoices');
 HAIRS.forEach(function(h,i){
   var b=document.createElement('button');b.type='button';b.className='mini'+(i===0?' on':'');
   b.textContent=h[1];
   b.addEventListener('click',function(){
     Object.keys(hairGroups).forEach(function(k){hairGroups[k].visible=(k===h[0]);});
+    var vs=(h[0]==='veryshort');
+    if(hairShellNormal)hairShellNormal.visible=!vs;
+    if(hairShellVeryShort)hairShellVeryShort.visible=vs;
+    if(faceLockGroup)faceLockGroup.visible=!vs&&h[0]!=='wolf';
     hairRow.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
     burstSparkle();
     if(!avatarBusy)setStatus('髪型は'+h[1]+'。'+
@@ -6086,7 +6269,7 @@ casualBtn.addEventListener('click',function(){
   setOutfitMode(true);
   outfitRow.querySelectorAll('button').forEach(function(x){
     x.classList.toggle('on',x===casualBtn);});
-  burstSparkle();spinAvatar(-1.05);
+  burstSparkle();spinAvatar(0);   /* full turn, settling squarely facing the camera */
   setStatus('いつもの星柄Tシャツとデニム短パンに戻したよ。');
 });
 outfitRow.appendChild(casualBtn);
@@ -6096,7 +6279,7 @@ OUTFITS.forEach(function(o){
   b.addEventListener('click',function(){
     setOutfit(o[0],o[3],o[4]);
     outfitRow.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
-    burstSparkle();spinAvatar(-1.05);
+    burstSparkle();spinAvatar(0);   /* full turn, settling squarely facing the camera */
     setStatus(o[1]+'に着せ替えたよ。くるっと回って見せるね。似合うかな？');
   });
   outfitRow.appendChild(b);
@@ -6143,9 +6326,43 @@ function setAccVisible(id,on){
   if(id==='bracelet'&&mirrorHandBracelet)mirrorHandBracelet.visible=on;
 }
 function accIsOn(id){return !!(accGroups[id]&&accGroups[id].visible);}
+/* the colour rows edit whichever category tab is open — rings
+   and ear pieces keep separate ribbon colours, and each
+   bicolour version keeps its own second colour */
+function ribbonMatsFor(cat){
+  return cat==='ear'?[ribbonMatEarA,ribbonMatEarB]
+    :[ribbonMatRingA,ribbonMatRingB];
+}
 function updateRibbonRows(){
-  var bi=accIsOn('corsetRingBi')||accIsOn('earCorsetBi');
+  var bi=accCat==='ear'?accIsOn('earCorsetBi'):accIsOn('corsetRingBi');
   document.getElementById('ribbonRowB').hidden=!bi;
+  buildRibbonRows();
+}
+function buildRibbonRows(){
+  var catLabel=accCat==='ear'?'耳飾り':'指輪';
+  var mats=ribbonMatsFor(accCat);
+  [['ribbonRowA',mats[0],catLabel+'のリボン色'],
+   ['ribbonRowB',mats[1],catLabel+'の2色目']].forEach(function(r){
+    var rowEl=document.getElementById(r[0]);
+    rowEl.innerHTML='';
+    var lab=document.createElement('span');lab.className='rlab';
+    lab.textContent=r[2];rowEl.appendChild(lab);
+    RIBBON_COLORS.forEach(function(c){
+      var b=document.createElement('button');b.type='button';
+      b.style.background=c[2];
+      b.className=(r[1].color.getHex()===c[1]?'on':'');
+      b.title=r[2]+': '+c[0];
+      b.setAttribute('aria-label',b.title);
+      b.addEventListener('click',function(){
+        r[1].color.setHex(c[1]);
+        rowEl.querySelectorAll('button').forEach(function(x){
+          x.classList.toggle('on',x===b);});
+        burstSparkle();
+        setStatus(r[2]+'は'+c[0]+'にしたよ。');
+      });
+      rowEl.appendChild(b);
+    });
+  });
 }
 function toggleProduct(prod){
   var on=!accIsOn(prod.id);
@@ -6214,31 +6431,14 @@ function renderAccList(){
     accCat=c[0];
     accCatsEl.querySelectorAll('button').forEach(function(x){
       x.classList.toggle('on',x===b);});
+    updateRibbonRows();
     renderAccList();
     accRow.scrollTop=0;
   });
   accCatsEl.appendChild(b);
 });
-/* ribbon colours for the corset series (representative colours;
-   the second row appears for the bicolour versions) */
-[['ribbonRowA',ribbonMatA,0],['ribbonRowB',ribbonMatB,2]].forEach(function(r){
-  var rowEl=document.getElementById(r[0]);
-  RIBBON_COLORS.forEach(function(c,i){
-    var b=document.createElement('button');b.type='button';
-    b.style.background=c[2];
-    b.className=(i===r[2]?'on':'');
-    b.title=(r[0]==='ribbonRowA'?'リボンの色: ':'2色目: ')+c[0];
-    b.setAttribute('aria-label',b.title);
-    b.addEventListener('click',function(){
-      r[1].color.setHex(c[1]);
-      rowEl.querySelectorAll('button').forEach(function(x){
-        x.classList.toggle('on',x===b);});
-      burstSparkle();
-      setStatus((r[0]==='ribbonRowA'?'リボンの色は':'2色目は')+c[0]+'にしたよ。');
-    });
-    rowEl.appendChild(b);
-  });
-});
+/* ribbon colours for the corset series, per category tab */
+buildRibbonRows();
 renderAccList();
 
 /* ---------- checkout at the register (BASE cart) ----------
@@ -6276,12 +6476,16 @@ renderAccList();
    show too. The classic checkout page
    (/shops/yakouChuumu-theshop-jp/checkout/edit) was also tried
    that day: it is a separate checkout session that cross-cart
-   adds never populate, so the cart link stays on the cross-cart
-   cart page, which shows the pieces in the same browser
-   session that added them.
+   adds never populate. A bare static link to the cross-cart
+   cart page (base.cross-cart.jp/carts/...) was also tried and
+   reported from a phone to land on an empty cart — the session
+   only lives in the tab the add form opened — so the panel has
+   no cart link at all; the note sends visitors back to that
+   cart tab to check out.
    Variation ids below were read from each product page that day.
-   The game's 茶 ribbon has no exact BASE colour, so it goes in
-   as 橙, and the panel says so. Pieces whose variations the game
+   Ribbon colours match BASE's ten (黒白赤桃紫青空緑黄橙) and are
+   chosen separately for rings and ear pieces. Pieces whose
+   variations the game
    does not model (metal, size) use the modelled-looking default,
    named in the panel and changeable on the product page. */
 var BASE_CART={
@@ -6318,24 +6522,23 @@ function ribbonNameOf(material){
     if(RIBBON_COLORS[i][1]===hex)return RIBBON_COLORS[i][0];
   return '黒';
 }
-function baseColourName(name){return name==='茶'?'橙':name;}
 function checkoutEntry(prod){
   var cart=BASE_CART[prod.id];
   var fields=[['shopID','yakouChuumu-theshop-jp'],['id',String(cart.item)],
     ['amount','1'],['is_cross_cart_purchase','1']];
   var detail='';
+  var mats=ribbonMatsFor(prod.cat);
   if(cart.ribbon){
-    var rn=ribbonNameOf(ribbonMatA);
-    detail='リボン：'+rn+(rn==='茶'?'（BASEでは橙）':'');
-    fields.push(['select',String(cart.ribbon[baseColourName(rn)])]);
+    var rn=ribbonNameOf(mats[0]);
+    detail='リボン：'+rn;
+    fields.push(['select',String(cart.ribbon[rn])]);
   }else if(cart.bicolour){
-    var na=ribbonNameOf(ribbonMatA),nb=ribbonNameOf(ribbonMatB);
-    detail='リボン：'+na+'×'+nb+
-      ((na==='茶'||nb==='茶')?'（茶はBASEでは橙）':'');
+    var na=ribbonNameOf(mats[0]),nb=ribbonNameOf(mats[1]);
+    detail='リボン：'+na+'×'+nb;
     fields.push(['options[0][id]','302357'],['options[0][type]','select'],
-      ['options[0][variation_id]',String(BASE_BICOLOUR_A[baseColourName(na)])],
+      ['options[0][variation_id]',String(BASE_BICOLOUR_A[na])],
       ['options[1][id]','302358'],['options[1][type]','select'],
-      ['options[1][variation_id]',String(BASE_BICOLOUR_A[baseColourName(nb)]+10)]);
+      ['options[1][variation_id]',String(BASE_BICOLOUR_A[nb]+10)]);
   }else if(cart.select){
     detail='種類：'+cart.selectName;
     fields.push(['select',String(cart.select)]);
@@ -6421,7 +6624,8 @@ function openCheckout(){
         'カートが開くから、入ってるのを確認して、このタブに戻ってきて次の点を押してね。'+
         '全部入ったら、カートのタブでお会計してね。'+
         'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。'
-      :'ボタンを押すと、新しいタブでカートが開くよ。入ってるのを確認してね。'+
+      :'ボタンを押すと、新しいタブでカートが開くよ。入ってるのを確認して、'+
+        'お会計はそのカートのタブでしてね。'+
         'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。';
     showGhostBubble('いらっしゃい〜');
     setStatus('レジだよ。試着中の'+checkoutEntries.length+
@@ -6665,13 +6869,13 @@ function streetToShopPoints(){
   ];
   return pts.filter(function(p){return p.z<avatar.position.z-0.25;});
 }
-function enterShopPoints(){
+/* walk up to the shop door from the street; opening it switches
+   to the interior scene (enterShopScene), so the walk itself
+   never crosses into the shop */
+function doorApproachPoints(){
   return [
-    {x:5.9,z:2.1,after:function(){setDoor(true);},pause:0.55,
-     status:'ちりん……風鈴の音。入店するね。',cam:camFollow(0.8,1.14,6.0)},
-    {x:4.25,z:2.1,after:function(){setDoor(false);},
-     status:'入店したよ。白い壁と紺のカーペット、陽光の窓。',
-     cam:camFollow(0.55,1.1,6.4)}
+    {x:5.9,z:2.1,status:'夜光昼夢のドアの前だよ。開けるね。',
+     cam:camFollow(0.8,1.14,6.0)}
   ];
 }
 function toRackPoints(){
@@ -6690,11 +6894,337 @@ function arriveAt(loc,status,cam,heading){
     updateNav();
   };
 }
+
+/* ---------- home actions: sleep / cocoa / hair brushing ----------
+   Tapping the bed, the cocoa cup or the vanity mirror walks the
+   avatar over (a real walk, not the three-step tap walk) and then
+   plays a little pose timeline. avatarBusy stays true throughout,
+   and tapAt() refuses every canvas tap while homeAction runs —
+   except waking up — so the actions never fight the floor walk,
+   the cat, the record player or the door. */
+var HOME_NIGHT_BG=new THREE.Color(0x10162a);
+var homeBrush=null;
+function hClamp01(v){return Math.max(0,Math.min(1,v));}
+function hSeg(t,a,b){var k=hClamp01((t-a)/(b-a));return k*k*(3-2*k);}
+function hLerp(a,b,k){return a+(b-a)*k;}
+function showHomeBubble(text,x,y,z,ms){
+  homeBubbleText=text;homeBubblePos.set(x,y,z);
+  homeBubbleUntil=performance.now()+(ms||1600);
+}
+function applyHomeDim(){
+  var t=TIMES[curTimeName],d=homeDim;
+  hemi.intensity=t.hemi*(1-0.84*d);
+  fill.intensity=t.fill*(1-0.84*d);
+  sun.intensity=t.sunI*(1-0.78*d);
+  if(homeLampLight)homeLampLight.intensity=t.home*(1-d);
+  if(homeLampShadeMat)
+    homeLampShadeMat.emissiveIntensity=1.1*(1-d)+0.04*d;
+  /* the room environment IBL is most of the indoor light, so it
+     has to go out with the lamp or the room stays bright */
+  if(scene.environmentIntensity!==undefined)
+    scene.environmentIntensity=1-0.9*d;
+  renderer.toneMappingExposure=t.exp-0.24*d;
+  scene.background.setHex(t.bg).lerp(HOME_NIGHT_BG,d*0.85);
+  scene.fog.color.copy(scene.background);
+}
+function ensureHomeBrush(){
+  if(homeBrush)return;
+  homeBrush=new THREE.Group();
+  homeBrush.position.set(0,-0.56,0.03);homeBrush.visible=false;
+  armR.add(homeBrush);
+  var handle=cyl(0.016,0.02,0.13,mat(0x6e3542,0.8),0,-0.05,0,homeBrush,10);
+  handle.castShadow=false;
+  box(0.055,0.13,0.035,mat(0x8a4a5c,0.8),0,-0.17,0,homeBrush);
+  box(0.045,0.11,0.02,mat(0xf2d8de,0.95),0,-0.17,-0.028,homeBrush);
+}
+function startHomeAction(kind){
+  if(homeAction||avatarBusy||avatarLoc!=='home')return;
+  homeAction={kind:kind,phase:'walk',t:0};
+  avatarBusy=true;poseHeading=null;updateNav();
+  var pts=[],cam=null;
+  /* the table set now stands in the middle of the room, so the
+     walks to the bed, the cocoa chair and the vanity route
+     around it (south side for the bed and cocoa, north side
+     for the mirror) instead of crossing through it */
+  if(kind==='sleep'){
+    if(avatar.position.x<HX+0.55){
+      pts.push({x:HX-0.95,z:HZ+1.05});
+      pts.push({x:HX+0.15,z:HZ+1.12});
+    }
+    pts.push({x:HX+0.9,z:HZ+0.75});
+    pts[0].status='ベッドへ行くね。今日はもうおやすみ…';
+    cam=camFollow(0.6,1.08,5.6);
+  }else if(kind==='cocoa'){
+    if(avatar.position.x>HX-0.15){
+      pts.push({x:HX+0.85,z:HZ+0.95});
+      pts.push({x:HX-0.15,z:HZ+1.12});
+    }
+    pts.push({x:HX-1.18,z:HZ+0.5});
+    pts.push({x:HTX-0.56,z:HTZ});
+    pts[0].status='ココアだ。テーブルに座るね。';
+    cam=camFollow(0.5,1.12,4.9);
+  }else{ /* brush */
+    if(avatar.position.x>HX+0.2){
+      pts.push({x:HX+0.85,z:HZ-0.15});
+      pts.push({x:HX-0.05,z:HZ-0.98});
+    }else if(avatar.position.z>HZ+0.4)pts.push({x:HX-1.3,z:HZ+0.3});
+    pts.push({x:HX-0.85,z:HZ-0.72});
+    pts[0].status='鏡の前で髪をとかすね。';
+    cam=camFollow(0.65,1.1,4.7);
+  }
+  pts[0].cam=cam;
+  queuePath(pts,function(){
+    if(!homeAction)return;
+    homeAction.phase='act';homeAction.t=0;
+    if(kind==='cocoa')setStatus('あたたかいココア。ふーふー…');
+    else if(kind==='brush'){
+      ensureHomeBrush();homeBrush.visible=true;
+      setStatus('ブラシでさらさら、とかしていくよ。');
+    }
+  });
+}
+function wakeHome(){
+  if(!homeAction||homeAction.kind!=='sleep'||!homeSleeping)return;
+  homeSleeping=false;
+  homeAction.phase='wake';homeAction.t=0;
+  homeBubbleUntil=0;
+  setStatus('おはよう…起きるね。');
+  updateNav();
+}
+function finishHomeAction(status,heading){
+  homeAction=null;homeSleeping=false;homeDim=0;catSleepK=0;
+  applyHomeDim();
+  avatarBody.rotation.set(0,0,0);
+  avatarBody.position.set(0,0,0);
+  avatar.position.y=0;
+  armL.rotation.set(0,0,0.12);armR.rotation.set(0,0,-0.12);
+  legL.rotation.x=0;legR.rotation.x=0;
+  eyePoseScale=[1,1];
+  if(homeBrush)homeBrush.visible=false;
+  if(homeCupGroup){
+    homeCupGroup.position.set(HTX-0.24,0.762,HTZ);
+    homeCupGroup.rotation.set(0,0,0);
+  }
+  if(homeBlanketCover)homeBlanketCover.visible=false;
+  if(homeCat){
+    homeCat.g.position.copy(homeCat.homePos);
+    homeCat.g.rotation.y=homeCat.homeRotY;
+    homeCat.g.scale.set(1,1,1);
+    homeCat.baseY=0;
+    if(homeCat.head){
+      homeCat.head.position.set(0,0.52,0.03);
+      homeCat.head.rotation.set(0,0,0);
+    }
+    if(homeCat.tail)homeCat.tail.rotation.set(0,0,0);
+  }
+  homeBubbleUntil=0;
+  avatarBusy=false;
+  if(heading!=null)poseHeading=heading;
+  if(status)setStatus(status);
+  updateNav();
+}
+function resetHomeAction(){
+  if(homeAction||homeDim>0)finishHomeAction(null,avatarHeading);
+}
+function updateSteam(){
+  if(!homeCupGroup)return;
+  var p=homeCupGroup.position;
+  homeSteam.forEach(function(s,i){
+    var k=reducedMotion?0.35:((elapsed*0.32+i/3)%1);
+    s.position.set(p.x+Math.sin(elapsed*2+i*2.1)*0.02*(0.4+k),
+      p.y+0.17+k*0.24,p.z+Math.cos(elapsed*1.7+i)*0.012);
+    var sc=0.09+k*0.13;
+    s.scale.set(sc,sc*1.5,1);
+    s.material.opacity=0.3*(1-k)*(homeSleeping?0.2:1);
+  });
+}
+function poseSleep(k,coverK,catK){
+  /* k: 0 standing at the bedside, 1 lying on the bed */
+  avatar.position.x=hLerp(HX+0.9,HX+1.56,k);
+  avatar.position.z=hLerp(HZ+0.75,HZ+1.52,k);
+  avatar.position.y=hLerp(0,0.72,k)+Math.sin(k*Math.PI)*0.1;
+  avatarHeading=hLerp(Math.PI/2,0,k);
+  avatarBody.rotation.x=-Math.PI/2*k;
+  avatarBody.rotation.z=0;
+  avatarBody.position.y=0;
+  armL.rotation.set(0,0,hLerp(0.12,0.3,k));
+  armR.rotation.set(0,0,hLerp(-0.12,-0.3,k));
+  legL.rotation.x=0;legR.rotation.x=0;
+  var eye=hLerp(1,0.08,hClamp01((k-0.55)/0.45));
+  eyePoseScale=[eye,eye];
+  if(homeBlanketCover){
+    homeBlanketCover.visible=coverK>0.01;
+    homeBlanketCover.position.z=hLerp(0.98,0.3,coverK);
+  }
+  catSleepK=catK;
+  if(homeCat){
+    var hp=homeCat.homePos;
+    homeCat.g.position.set(
+      hLerp(hp.x,HX+2.05,catK),
+      hLerp(0,0.92,catK)+Math.sin(catK*Math.PI)*0.3,
+      hLerp(hp.z,HZ+1.38,catK));
+    homeCat.baseY=homeCat.g.position.y;
+    homeCat.g.rotation.y=hLerp(homeCat.homeRotY,-0.9,catK);
+    /* squashed low into a curled-up loaf beside the avatar's
+       legs: body flattened, head tucked down into the curl,
+       tail wrapped round and eyes closed — set here as well as
+       in the idle animation, so the very first frame (and
+       reduced-motion) already reads as fast asleep */
+    homeCat.g.scale.set(1+0.14*catK,1-0.45*catK,1+0.14*catK);
+    if(homeCat.head){
+      homeCat.head.position.y=hLerp(0.52,0.33,catK);
+      homeCat.head.position.z=hLerp(0.03,0.13,catK);
+      homeCat.head.rotation.x=0.8*catK;
+      homeCat.head.rotation.z=0.3*catK;
+    }
+    if(homeCat.tail)homeCat.tail.rotation.y=1.25*catK;
+    if(homeCat.eyes)homeCat.eyes.forEach(function(e){
+      e.scale.y=hLerp(1.3,0.1,catK);});
+  }
+}
+function updateHomeAction(dt){
+  updateSteam();
+  if(homeDim>0||homeAction)applyHomeDim();
+  if(!homeAction||homeAction.phase==='walk')return;
+  var a=homeAction;
+  a.t+=dt*(reducedMotion?1.7:1);
+  var t=a.t;
+  if(a.kind==='sleep'){
+    if(a.phase==='act'){
+      poseSleep(hSeg(t,0,1.25),hSeg(t,0.9,1.9),hSeg(t,0.7,2.0));
+      homeDim=hSeg(t,1.3,2.5);applyHomeDim();
+      if(t>=2.6){
+        a.phase='sleeping';homeSleeping=true;
+        setStatus('おやすみ…ベッドをタップすると起きるよ。');
+        updateNav();
+      }
+    }else if(a.phase==='sleeping'){
+      poseSleep(1,1,1);
+      homeDim=1;applyHomeDim();
+      /* slow breathing: local +z is world-up while lying down */
+      avatarBody.position.z=Math.sin(elapsed*1.35)*0.009;
+      showHomeBubble('すやすや…',HX+1.56,1.32,HZ+0.1,500);
+    }else if(a.phase==='wake'){
+      avatarBody.position.z=0;
+      poseSleep(1-hSeg(t,0.7,1.9),1-hSeg(t,0,0.9),1-hSeg(t,0.3,1.5));
+      avatarHeading=hLerp(0,-Math.PI/2,hSeg(t,1.4,2.0));
+      homeDim=1-hSeg(t,0,1.1);applyHomeDim();
+      if(t>=2.05){
+        finishHomeAction('おはよう。よく眠れたよ。今日はどんなヘアメイクで出かける？',-Math.PI/2);
+        burstSparkle();
+      }
+    }
+    return;
+  }
+  if(a.kind==='cocoa'){
+    var sit=hSeg(t,0,0.65)*(1-hSeg(t,5.05,5.7));
+    var pick=hSeg(t,0.75,1.45)*(1-hSeg(t,4.25,4.95));
+    var tilt=0;
+    if(t>1.55&&t<4.16){
+      var sipP=(t-1.55)/0.87;
+      tilt=Math.max(0,Math.sin((sipP%1)*Math.PI));
+    }
+    avatarHeading=Math.PI/2;
+    avatarBody.position.y=-0.27*sit;
+    avatarBody.rotation.x=0.14*pick+0.1*tilt;
+    avatarBody.rotation.z=0;
+    legL.rotation.x=-1.32*sit;legR.rotation.x=-1.32*sit;
+    armR.rotation.set(hLerp(-0.35*sit,-2.0,pick),0,hLerp(-0.12,-0.42,pick));
+    armL.rotation.set(hLerp(-0.35*sit,-1.15,pick),0,hLerp(0.12,0.38,pick));
+    eyePoseScale=[hLerp(1,0.25,tilt),hLerp(1,0.25,tilt)];
+    if(homeCupGroup){
+      homeCupGroup.position.set(
+        hLerp(HTX-0.24,HTX-0.2,pick),
+        hLerp(0.762,1.0,pick)+Math.sin(pick*Math.PI)*0.05,
+        HTZ);
+      homeCupGroup.rotation.z=0.55*tilt;
+    }
+    if(t>2.1&&t<3.9)
+      showHomeBubble('ほっ…',HTX-0.56,1.62,HTZ,500);
+    if(t>=5.75){
+      finishHomeAction('ほっとしたね。ココア、ごちそうさま。',0);
+      burstSparkle();
+    }
+    return;
+  }
+  /* brush */
+  var raise=hSeg(t,0,0.55)*(1-hSeg(t,3.45,4.0));
+  var stroke=(t>0.55&&t<3.35)?Math.sin((t-0.55)/0.7*Math.PI*2):0;
+  avatarHeading=Math.PI+0.1*stroke*raise;
+  avatarBody.position.y=0;
+  avatarBody.rotation.x=0.06*raise;
+  avatarBody.rotation.z=0.05*stroke*raise;
+  armR.rotation.set(-0.45*raise+0.12*stroke*raise,0,
+    hLerp(-0.12,2.92,raise)+0.22*stroke*raise);
+  armL.rotation.set(-0.55*raise,0,hLerp(0.12,0.3,raise));
+  legL.rotation.x=0;legR.rotation.x=0;
+  eyePoseScale=[hLerp(1,0.35,raise),hLerp(1,0.35,raise)];
+  if(t>1.0&&t<3.3)
+    showHomeBubble('さらさら♪',HX-0.85,2.05,HZ-0.72,500);
+  if(t>=4.05){
+    finishHomeAction('さらさらになったよ。',0);
+    burstSparkle();
+  }
+}
 function whiteoutTo(cb){
   var w=document.getElementById('whiteout');
   if(reducedMotion){cb();return;}
   w.style.opacity='1';
   setTimeout(function(){cb();w.style.opacity='0';},500);
+}
+/* entering 夜光昼夢: the door opens with its knock and furin,
+   then the scene whiteouts into the interior — the shop is a
+   separate space from the street, never walked into directly.
+   `then`, when given, runs once inside (rack / mirror walks). */
+function enterShopScene(then){
+  avatarBusy=true;updateNav();
+  setShopInteriorVisible(true);
+  setDoor(true);   /* knock first, then the furin as it swings */
+  setStatus('ちりん……風鈴の音。入店するね。');
+  setTimeout(function(){
+    whiteoutTo(function(){
+      avatar.position.set(4.25,0,2.1);
+      avatarHeading=-0.7;poseHeading=-0.7;spinT=0;
+      avatarLoc='shop';
+      if(shopClosedShell)shopClosedShell.visible=false;
+      followCam=camFollow(0.55,1.08,6.2);
+      target.set(4.25,0.6,2.1);sph.az=0.55;sph.pol=1.08;sph.dist=6.2;
+      setDoor(false);   /* closes behind her, furin again */
+      document.getElementById('shopCard').hidden=true;
+      if(then){then();}
+      else{
+        avatarBusy=false;
+        setStatus('入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。');
+        updateNav();burstSparkle();
+      }
+    });
+  },reducedMotion?60:650);
+}
+/* leaving: the door opens from inside with knock and furin,
+   then the scene whiteouts back to the street in front of the
+   shop, the closed shell standing again behind her */
+function exitShopScene(){
+  avatarBusy=true;updateNav();
+  setDoor(true);
+  setStatus('ちりん……またね、夜光昼夢。');
+  setTimeout(function(){
+    whiteoutTo(function(){
+      avatar.position.set(7.0,-0.285,2.1);
+      avatarHeading=0.9;poseHeading=0.9;spinT=0;
+      avatarLoc='street';
+      followCam=camFollow(1.08,1.12,8.2);
+      target.set(7.0,0.6,2.1);sph.az=1.08;sph.pol=1.12;sph.dist=8.2;
+      if(shopClosedShell)shopClosedShell.visible=true;
+      setDoor(false);
+      avatarBusy=false;
+      setStatus('外の道に出たよ。おうちへ帰ることも、もう一度入ることもできるよ。');
+      updateNav();
+      setTimeout(function(){
+        if(avatarLoc==='street'||avatarLoc==='home')
+          setShopInteriorVisible(false);
+      },700);
+    });
+  },reducedMotion?60:650);
 }
 /* camera distance for the try-on screens, from the aspect so the
    avatar and mirror fill a portrait phone without cropping the
@@ -6712,6 +7242,7 @@ function openDressScreen(kind){
     followCam:followCam};
   dressScreen=kind;avatarBusy=true;updateNav();
   whiteoutTo(function(){
+    setShopScene(false);
     var cx=kind==='mirror'?MIRROR_X:kind==='photo'?PHOTO_X:RACK_X;
     avatar.position.set(cx,0,0);
     avatarHeading=0;poseHeading=0;spinT=0;
@@ -6721,7 +7252,7 @@ function openDressScreen(kind){
     armR.rotation.z=kind==='mirror'?2.32:-0.12;
     if(kind==='photo')resetPhotoPose();
     eyeGroups.forEach(function(e,i){
-      e.position.x=(i===0?-0.1:0.1)+(kind==='mirror'?0.015:0);
+      e.position.x=(i===0?-0.105:0.105)+(kind==='mirror'?0.015:0);
     });
     if(mirrorHand){
       var aspect=window.innerWidth/Math.max(1,window.innerHeight);
@@ -6754,21 +7285,23 @@ function closeDressScreen(){
       sph.az=ret.az;sph.pol=ret.pol;sph.dist=ret.dist;
       followCam=ret.followCam;
     }
-    avatarLoc='shop';spinT=0;
+    avatarLoc='shop';spinT=0;setShopScene(true);
     armR.rotation.z=-0.12;
     resetPhotoPose();
-    eyeGroups.forEach(function(e,i){e.position.x=i===0?-0.1:0.1;});
+    eyeGroups.forEach(function(e,i){e.position.x=i===0?-0.105:0.105;});
     setStatus('店内に戻ったよ。着けたものはそのまま付いてるよ。');
     avatarBusy=false;updateNav();
   });
 }
 document.getElementById('dressBack').addEventListener('click',closeDressScreen);
 function goToStreetScene(then){
+  resetHomeAction();
   playKnock();   /* the home door, opening on the way out */
   whiteoutTo(function(){
     avatar.position.set(7.0,-0.285,21.4);
     avatarHeading=Math.PI;poseHeading=Math.PI;
-    avatarLoc='street';followCam=camFollow(0.05,1.18,12);
+    avatarLoc='street';setShopScene(false);
+    followCam=camFollow(0.05,1.18,12);
     sph.az=0.05;sph.pol=1.18;sph.dist=12;
     target.set(7.0,0.6,21.4);
     document.getElementById('shopCard').hidden=true;
@@ -6782,10 +7315,12 @@ function goToStreetScene(then){
   });
 }
 function goHomeScene(){
+  resetHomeAction();
   whiteoutTo(function(){
     avatar.position.set(HX-0.85,0,HZ-0.45);
     avatarHeading=0;poseHeading=0;
-    avatarLoc='home';setOutfitMode(true);resetOutfitButtons();
+    avatarLoc='home';setShopScene(false);
+    setOutfitMode(true);resetOutfitButtons();
     document.getElementById('customChoices').hidden=false;
     customToggle.classList.add('on');
     customToggle.setAttribute('aria-expanded','true');
@@ -6802,45 +7337,60 @@ function goDestination(dest){
   if(dest==='enter'){
     if(avatarLoc==='home'){goToStreetScene(null);return;}
     else if(avatarLoc==='street')
-      pts=(avatar.position.z>5?streetToShopPoints():[]).concat(enterShopPoints());
+      pts=(avatar.position.z>5?streetToShopPoints():[]).concat(doorApproachPoints());
     else return;
-    queuePath(pts,arriveAt('shop',
-      '入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。',
-      camFollow(0.55,1.08,6.2),-0.7));
-  }else if(dest==='rack'){
-    if(avatarLoc==='home'){goToStreetScene(function(){goDestination('rack');});return;}
-    else if(avatarLoc==='street')
-      pts=(avatar.position.z>5?streetToShopPoints():[]).concat(enterShopPoints());
-    var fromLoc=avatarLoc;
-    if(fromLoc==='home'||fromLoc==='street')avatarLoc='shop';
-    pts=pts.concat(toRackPoints());
-    pts[pts.length-1].status='ラックの前に着いたよ。気になる服を選んで試着してね。';
-    pts[pts.length-1].cam=camFollow(-0.85,1.12,4.7);
-    queuePath(pts,arriveAt('rack',null,null,Math.PI/2));
-  }else if(dest==='mirror'){
-    if(avatarLoc==='home'){goToStreetScene(function(){goDestination('mirror');});return;}
-    else if(avatarLoc==='street')
-      pts=(avatar.position.z>5?streetToShopPoints():[]).concat(enterShopPoints());
-    if(avatarLoc==='home'||avatarLoc==='street')avatarLoc='shop';
-    pts=pts.concat(toMirrorPoints());
-    pts[pts.length-1].status='大きな鏡の前だよ。アクセサリーを選んで付けてみてね。';
-    pts[pts.length-1].cam=camFollow(0.28,1.14,4.5);
-    queuePath(pts,arriveAt('mirror',null,null,Math.PI));
+    queuePath(pts,function(){enterShopScene(null);});
+  }else if(dest==='rack'||dest==='mirror'){
+    if(avatarLoc==='home'){
+      goToStreetScene(function(){goDestination(dest);});return;
+    }
+    var insideWalk=function(){
+      var ip=dest==='rack'?toRackPoints():toMirrorPoints();
+      ip[ip.length-1].status=dest==='rack'
+        ?'ラックの前に着いたよ。気になる服を選んで試着してね。'
+        :'大きな鏡の前だよ。アクセサリーを選んで付けてみてね。';
+      ip[ip.length-1].cam=dest==='rack'
+        ?camFollow(-0.85,1.12,4.7):camFollow(0.28,1.14,4.5);
+      queuePath(ip,arriveAt(dest,null,null,
+        dest==='rack'?Math.PI/2:Math.PI));
+    };
+    if(avatarLoc==='street'){
+      /* walk to the door, switch into the interior scene, then
+         walk on inside to the rack / mirror */
+      pts=(avatar.position.z>5?streetToShopPoints():[]).concat(doorApproachPoints());
+      queuePath(pts,function(){enterShopScene(insideWalk);});
+    }else{
+      insideWalk();
+    }
   }else if(dest==='outside'){
     if(avatarLoc==='street'){goHomeScene();return;}
     else if(avatarLoc==='shop'||avatarLoc==='rack'||avatarLoc==='mirror'){
       if(avatarLoc==='rack')pts=[{x:3.65,z:0.4},{x:4.25,z:2.1}];
       else if(avatarLoc==='mirror')pts=[{x:2.4,z:-1.6},{x:3.7,z:0.6},{x:4.25,z:2.1}];
       else pts=[{x:4.25,z:2.1}];
-      pts.push({x:4.25,z:2.1,after:function(){setDoor(true);},pause:0.5,
-        status:'ちりん……またね、夜光昼夢。',cam:camFollow(1.1,1.12,7.6)});
-      pts.push({x:5.95,z:2.1,after:function(){setDoor(false);}});
-      pts.push({x:7.0,z:2.1,status:'外の道に出たよ。おうちへ帰ることも、もう一度入ることもできるよ。',
-        cam:camFollow(1.08,1.12,8.2)});
-      queuePath(pts,arriveAt('street',null,null,0.9));
+      pts[pts.length-1].status='ドアの前だよ。開けるね。';
+      pts[pts.length-1].cam=camFollow(1.1,1.12,7.6);
+      queuePath(pts,function(){exitShopScene();});
     }
   }
 }
+/* warp from anywhere on the street to right in front of the
+   夜光昼夢 door, facing it, so a door tap walks straight in */
+function warpToShopFront(){
+  if(avatarLoc!=='street'||avatarBusy||dressScreen)return;
+  whiteoutTo(function(){
+    avatar.position.set(7.0,-0.285,2.1);
+    avatarHeading=-Math.PI/2;poseHeading=-Math.PI/2;
+    setShopScene(false);
+    followCam=camFollow(0.65,1.12,6.2);
+    target.set(7.0,0.6,2.1);
+    document.getElementById('shopCard').hidden=true;
+    setStatus('夜光昼夢の前にワープしたよ。ドアをタップすると入店できるよ。');
+    burstSparkle();
+    updateNav();
+  });
+}
+navBtns.warp.addEventListener('click',warpToShopFront);
 navBtns.enter.addEventListener('click',function(){goDestination('enter');});
 navBtns.rack.addEventListener('click',function(){goDestination('rack');});
 navBtns.mirror.addEventListener('click',function(){goDestination('mirror');});
@@ -7034,7 +7584,7 @@ var labelData=[
   ['burlesque',5.7,2.95,6.3,'burlesque'],
   ['シーシャ屋さん チルチル',5.7,2.95,18.35,'shisha'],
   ['小さい水族館',5.7,2.95,14.4,'aquarium'],
-  ['アバターのおうち',HX,3.35,HZ]
+  ['あなたのおうち',HX,3.35,HZ]
 ];
 var labelsEl=document.getElementById('labels'),labelEls=[];
 labelData.forEach(function(l){
@@ -7052,7 +7602,7 @@ document.getElementById('tagBtn').addEventListener('click',function(){
   labelsEl.style.display=showTags?'block':'none';
 });
 var avatarTag=document.createElement('div');
-avatarTag.className='tag';avatarTag.textContent='アバター';
+avatarTag.className='tag';avatarTag.textContent='あなた';
 avatarTag.style.background='rgba(35,32,42,.88)';avatarTag.style.color='#f2e3b3';
 avatarTag.style.borderColor='rgba(201,168,106,.6)';
 labelsEl.appendChild(avatarTag);
@@ -7075,6 +7625,17 @@ doorMarkers=doorMarkers.map(function(m,i){
   return {el:d,v:new THREE.Vector3(m[1],m[2],m[3])};
 });
 function updateLabels(){
+  if(!homeBubbleEl)homeBubbleEl=document.getElementById('homeBubble');
+  if(homeBubbleEl){
+    if(performance.now()<homeBubbleUntil&&avatarLoc==='home'){
+      if(homeBubbleEl.textContent!==homeBubbleText)
+        homeBubbleEl.textContent=homeBubbleText;
+      projV.copy(homeBubblePos).project(camera);
+      homeBubbleEl.style.opacity=projV.z>1?'0':'1';
+      homeBubbleEl.style.left=((projV.x*0.5+0.5)*window.innerWidth)+'px';
+      homeBubbleEl.style.top=((-projV.y*0.5+0.5)*window.innerHeight)+'px';
+    }else homeBubbleEl.style.opacity='0';
+  }
   if(catBubbleEl&&homeCat){
     if(performance.now()<catBubbleUntil){
       projV.set(homeCat.g.position.x,homeCat.g.position.y+0.88,homeCat.g.position.z)
@@ -7110,7 +7671,15 @@ function updateLabels(){
     return;
   }
   if(!showTags)return;
-  projV.set(avatar.position.x,avatar.position.y+2.18,avatar.position.z).project(camera);
+  /* while lying in bed the あなた tag floats over the pillow,
+     not two metres above the mattress; once asleep it hides so
+     the すやすや bubble has the spot to itself */
+  if(homeSleeping){avatarTag.style.display='none';
+    labelEls.forEach(function(l){l.el.style.display='none';});return;}
+  if(homeAction&&homeAction.kind==='sleep'&&homeAction.phase!=='walk')
+    projV.set(HX+1.56,1.55,HZ+0.1).project(camera);
+  else
+    projV.set(avatar.position.x,avatar.position.y+2.18,avatar.position.z).project(camera);
   if(projV.z>1)avatarTag.style.display='none';
   else{
     avatarTag.style.display='block';
@@ -7142,10 +7711,31 @@ function resize(){
 }
 window.addEventListener('resize',resize);resize();
 (function(){var a=window.innerWidth/window.innerHeight;
-  if(a<0.8){VIEWS.home.dist=7.9;VIEWS.street.dist=18;VIEWS.all.dist=30;}
-  else if(a<1.25){VIEWS.home.dist=7.6;VIEWS.street.dist=16;VIEWS.all.dist=26;}
+  /* portrait: pull back and aim a little east, so the bed (where
+     the page now opens, asleep) and the table in the middle of
+     the room both stay in frame instead of cropping off right */
+  if(a<0.8){VIEWS.home.dist=10.6;VIEWS.home.t=[HX+0.4,0.95,HZ+0.1];
+    VIEWS.street.dist=18;VIEWS.all.dist=30;}
+  else if(a<1.25){VIEWS.home.dist=8.2;VIEWS.home.t=[HX+0.05,0.95,HZ];
+    VIEWS.street.dist=16;VIEWS.all.dist=26;}
+  target.set(VIEWS.home.t[0],VIEWS.home.t[1],VIEWS.home.t[2]);
   sph.dist=VIEWS.home.dist;})();
 applyCam();setTime('dusk');
+/* opening the page starts at home, asleep in bed: the room light
+   is out, the cat is curled up beside the avatar, and any tap on
+   the room wakes her up through the usual wake-up timeline
+   (lights back on, then hair / eyes / 外出 as before). The
+   #shop / try-on deep links below skip this and land awake. */
+if(location.hash!=='#mirror'&&location.hash!=='#rack'
+   &&location.hash!=='#photo'&&location.hash!=='#shop'){
+  homeAction={kind:'sleep',phase:'sleeping',t:0};
+  homeSleeping=true;homeDim=1;avatarBusy=true;poseHeading=null;
+  poseSleep(1,1,1);
+  avatar.rotation.y=avatarHeading;
+  applyHomeDim();
+  setStatus('おやすみ…ベッドをタップすると起きるよ。');
+  updateNav();
+}
 
 scene.traverse(function(o){
   if(o.isMesh&&o.castShadow){
@@ -7185,6 +7775,7 @@ function animate(){
   applyCam();
   updateFilmLook();   /* リアル寄りの店内: always on inside the shop */
   updateAvatar(dt);
+  updateHomeAction(dt);   /* sleep / cocoa / brushing poses + steam */
   updateTub(dt);
   /* street lamp flickers faintly, like an old bulb */
   if(streetLampLight){
@@ -7297,19 +7888,25 @@ function animate(){
     if(homeCat.meowT>0)homeCat.meowT=Math.max(0,homeCat.meowT-dt/0.7);
     if(!reducedMotion){
       var ct=elapsed,meowK=homeCat.meowT>0?Math.sin((1-homeCat.meowT)*Math.PI):0;
-      homeCat.tail.rotation.y=Math.sin(ct*1.8)*0.28+Math.sin(ct*14)*0.35*homeCat.meowT;
-      homeCat.tail.rotation.z=Math.sin(ct*1.3+1)*0.08;
-      homeCat.head.rotation.z=Math.sin(ct*0.7)*0.06;
-      homeCat.head.rotation.y=Math.sin(ct*0.45)*0.18;
-      homeCat.head.rotation.x=-meowK*0.18;
-      homeCat.g.position.y=meowK*0.07;
-      var breath=Math.sin(ct*2.2)*0.015;
-      homeCat.body.scale.set(homeCat.bodyScale[0]*(1+breath),homeCat.bodyScale[1],
+      /* catSleepK blends the sitting cat into a curled-up sleeping
+         one beside the avatar on the bed */
+      var awakeK=1-catSleepK;
+      homeCat.tail.rotation.y=(Math.sin(ct*1.8)*0.28+
+        Math.sin(ct*14)*0.35*homeCat.meowT)*awakeK+1.25*catSleepK;
+      homeCat.tail.rotation.z=Math.sin(ct*1.3+1)*0.08*awakeK;
+      homeCat.head.rotation.z=Math.sin(ct*0.7)*0.06*awakeK+0.3*catSleepK;
+      homeCat.head.rotation.y=Math.sin(ct*0.45)*0.18*awakeK-0.35*catSleepK;
+      homeCat.head.rotation.x=-meowK*0.18*awakeK+0.8*catSleepK;
+      homeCat.g.position.y=homeCat.baseY+meowK*0.07*awakeK;
+      var breath=Math.sin(ct*(2.2-0.9*catSleepK))*0.015;
+      homeCat.body.scale.set(homeCat.bodyScale[0]*(1+breath),
+        homeCat.bodyScale[1]*(1-0.24*catSleepK),
         homeCat.bodyScale[2]*(1+breath*1.3));
       var blink=(ct%3.7)>3.55?0.12:1;
-      homeCat.eyes.forEach(function(e){e.scale.y=1.3*blink;});
+      var catEyeY=1.3*blink*awakeK+0.1*catSleepK;
+      homeCat.eyes.forEach(function(e){e.scale.y=catEyeY;});
       homeCat.earR.rotation.z=homeCat.earRBase+
-        Math.pow(Math.max(0,Math.sin(ct*1.9+2)),24)*0.35;
+        Math.pow(Math.max(0,Math.sin(ct*1.9+2)),24)*0.35*awakeK;
     }
   }
   /* dust drift */
@@ -7324,13 +7921,42 @@ function animate(){
   renderer.render(scene,camera);
   updateLabels();
 }
+/* ---------- shop interior as its own scene ----------
+   The interior contents (everything whose bounds sit inside the
+   shop box, apart from the building shell, the door, the logo
+   and the exterior ivy) are only shown while the avatar is in
+   the shop scene; from home or the street the closed brick
+   shell stands instead and the interior cannot be seen or
+   walked into — entry and exit happen only through the door,
+   with the same whiteout transition as home -> street. */
+var shopInteriorObjs=[];
+(function(){
+  var bb=new THREE.Box3(),c=new THREE.Vector3();
+  scene.children.forEach(function(o){
+    if(o===avatar||o===doorPivot||o===logoGroup||o===shopClosedShell
+       ||o===sparkles||o.isLight||o.userData.shopShell||o.userData.exterior)return;
+    bb.setFromObject(o);
+    if(bb.isEmpty())return;
+    bb.getCenter(c);
+    if(c.x>-5.6&&c.x<4.98&&c.z>-4.3&&c.z<4.05)shopInteriorObjs.push(o);
+  });
+})();
+function setShopInteriorVisible(v){
+  shopInteriorObjs.forEach(function(o){o.visible=v;});
+  if(!v&&typeof filmBulbs!=='undefined'&&filmBulbs)filmBulbs.visible=false;
+}
+function setShopScene(inside){
+  setShopInteriorVisible(inside);
+  if(shopClosedShell)shopClosedShell.visible=!inside;
+}
+setShopScene(avatarLoc==='shop');
 animate();
 /* deep links straight to a try-on / photo screen, or the shop */
 if(location.hash==='#mirror'||location.hash==='#rack'||location.hash==='#photo'
    ||location.hash==='#shop'){
   avatar.position.set(2.35,0,-0.55);
   avatarHeading=-0.7;poseHeading=-0.7;
-  avatarLoc='shop';followCam=null;
+  avatarLoc='shop';followCam=null;setShopScene(true);
   target.set(-0.2,0.9,-0.7);sph.az=0.55;sph.pol=1.02;sph.dist=7.0;
   updateNav();
   if(location.hash!=='#shop')
