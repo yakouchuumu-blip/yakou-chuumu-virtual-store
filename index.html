@@ -232,6 +232,32 @@
     width:10px;height:10px;background:#f4efff;
     border-right:2px solid #b79ff0;border-bottom:2px solid #b79ff0;
     transform:translateX(-50%) rotate(45deg)}
+  /* the skeleton's recommendation bubble: same shape, bone-white,
+     wrapping because product names can be long */
+  #skeletonBubble{background:#f7f1e2;color:#4a4033;border-color:#c9b896;
+    white-space:normal;max-width:min(78vw,320px);text-align:center;
+    border-radius:16px;line-height:1.45}
+  #skeletonBubble::after{background:#f7f1e2;
+    border-right-color:#c9b896;border-bottom-color:#c9b896}
+  /* the ghost clerk's command card: おてつだいしましょうか？ */
+  .ghostCard{position:fixed;left:50%;transform:translateX(-50%);z-index:9;
+    top:calc(14px + env(safe-area-inset-top,0px));width:min(380px,calc(100vw - 24px));
+    background:rgba(24,26,40,.94);color:#f2ecdc;
+    border:1px solid rgba(183,159,240,.6);border-radius:14px;
+    padding:13px 16px 14px;box-shadow:0 14px 36px rgba(8,10,24,.45)}
+  .ghostCard[hidden]{display:none}
+  .ghostCard h3{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    margin:0 44px 4px 0;font-size:17px;letter-spacing:.1em;color:#d8c8f8}
+  .ghostCard p{margin:0 0 11px;font-size:14px;line-height:1.6}
+  .ghostCard .close{position:absolute;top:7px;right:9px;min-height:36px;
+    padding:2px 11px;background:transparent;color:#f2ecdc;
+    border-color:rgba(183,159,240,.5)}
+  .ghostCard .ghostActions{display:flex;flex-wrap:wrap;gap:8px}
+  .ghostCard .ghostActions button{flex:1;min-height:46px;font-size:14px;
+    font-weight:700;background:rgba(250,248,242,.1);color:#f2ecdc;
+    border-color:rgba(183,159,240,.65);white-space:nowrap}
+  .ghostCard .ghostActions button:hover{border-color:#d8c8f8;
+    background:rgba(183,159,240,.22)}
 
   /* photo space */
   #photoChoices .row{margin-bottom:5px}
@@ -248,7 +274,7 @@
   #photoFrame{position:fixed;inset:10px;z-index:6;pointer-events:none;display:none;
     border:2px solid rgba(230,207,154,.9);border-radius:14px;
     box-shadow:inset 0 0 0 6px rgba(24,26,40,.35)}
-  #photoFrame .pfLogo{position:absolute;right:12px;bottom:10px;width:54px;height:54px;
+  #photoFrame .pfLogo{position:absolute;left:12px;top:10px;width:54px;height:54px;
     border-radius:50%;object-fit:cover;border:2px solid rgba(230,207,154,.9)}
   #photoFrame .pfText{position:absolute;left:16px;bottom:12px;
     font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:17px;
@@ -341,6 +367,16 @@
   <a href="#" id="shopCardLink" target="_blank" rel="noopener noreferrer">お店のリンクを開く ↗</a>
 </div>
 <div class="ghostBubble" id="ghostBubble">いらっしゃい〜</div>
+<div class="ghostBubble" id="skeletonBubble"></div>
+<section class="ghostCard" id="ghostCard" hidden aria-label="おばけ店員さん">
+  <button type="button" class="close" id="ghostCardClose" aria-label="閉じる">×</button>
+  <h3>✦ おばけ店員さん</h3>
+  <p>おてつだいしましょうか？</p>
+  <div class="ghostActions">
+    <button type="button" id="ghostPhotoBtn">写真撮って！</button>
+    <button type="button" id="ghostCheckoutBtn">お会計して！</button>
+  </div>
+</section>
 <section class="checkoutCard" id="checkoutCard" hidden aria-label="お会計">
   <button type="button" class="close" id="checkoutClose" aria-label="閉じる">×</button>
   <h3>✦ お会計</h3>
@@ -1900,16 +1936,14 @@ var bookshelfGroup=new THREE.Group();scene.add(bookshelfGroup);
   box(0.36,0.018,0.26,mat(0x6e3542,0.9),0,-0.004,0,openBook);
 })();
 
-/* ---------- skeleton specimen, sewing table, DSLR camera ----------
+/* ---------- skeleton specimen + sewing table ----------
    Along the west wall south of the bookshelf (NW) stands an
-   anatomical skeleton on its stand; an
-   antique treadle sewing machine sits against the low south
-   wall; and a DSLR on a tripod by the door opens the photo
-   space when tapped. None of them block the avatar's walks:
-   they sit outside or at the edge of the walking bounds, with
-   obstacles registered in the floor-tap handler. */
+   anatomical skeleton on its stand (tap it and it recommends a
+   piece from the catalogue); an antique treadle sewing machine
+   sits against the low south wall. Neither blocks the avatar's
+   walks: they sit outside or at the edge of the walking bounds,
+   with obstacles registered in the floor-tap handler. */
 var skeletonGroup=new THREE.Group(),sewingGroup=new THREE.Group(),
-    cameraGroup=new THREE.Group(),cameraMarker=null,cameraGlow=null,
     sewingNeedle=null,sewingWheel=null;
 function boneBetween(parent,x1,y1,z1,x2,y2,z2,r,material){
   var dir=new THREE.Vector3(x2-x1,y2-y1,z2-z1);
@@ -2023,6 +2057,12 @@ function boneBetween(parent,x1,y1,z1,x2,y2,z2,r,material){
   var sacrum=new THREE.Mesh(new THREE.ConeGeometry(0.055,0.13,4),boneDark);
   sacrum.position.set(0,0.99,-0.045);sacrum.rotation.x=Math.PI;sacrum.scale.z=0.55;
   g.add(sacrum);
+  /* generous invisible tap target: the bones themselves are thin,
+     and a tap that misses them must still ask for a recommendation
+     instead of turning into a floor walk */
+  var skelHit=box(0.95,1.95,0.75,new THREE.MeshBasicMaterial({
+    transparent:true,opacity:0,depthWrite:false}),0,0.98,0.02,g);
+  skelHit.castShadow=false;skelHit.receiveShadow=false;
 
   /* ----- antique treadle sewing machine ----- */
   var sg=sewingGroup;
@@ -2129,57 +2169,6 @@ function boneBetween(parent,x1,y1,z1,x2,y2,z2,r,material){
     bolt.rotation.y=fb[1]*1.4;
   });
 
-  /* ----- DSLR on a tripod by the door (tap: photo space) ----- */
-  var cg=cameraGroup;
-  cg.position.set(4.32,0,1.02);cg.rotation.y=-1.18;scene.add(cg);
-  var camBlack=mat(0x26242c,0.55,0.25),camLeather=mat(0x1c1a20,0.9);
-  [[0.3,0.18],[-0.3,0.18],[0,-0.34]].forEach(function(p){
-    boneBetween(cg,0,1.22,0,p[0],0.02,p[1],0.02,mat(0x3a3a40,0.5,0.7));
-    var foot=new THREE.Mesh(new THREE.SphereGeometry(0.032,10,8),camBlack);
-    foot.position.set(p[0],0.03,p[1]);cg.add(foot);
-  });
-  cyl(0.035,0.045,0.16,camBlack,0,1.26,0,cg,14);
-  var camBody=new THREE.Group();camBody.position.set(0,1.42,0);
-  camBody.rotation.x=0.05;cg.add(camBody);
-  box(0.36,0.23,0.15,camLeather,0,0,0,camBody);
-  box(0.36,0.05,0.15,silverDark,0,0.135,0,camBody);
-  var prism=box(0.13,0.09,0.13,camBlack,0,0.19,-0.01,camBody);
-  prism.rotation.x=0.12;
-  box(0.07,0.025,0.07,silverDark,0,0.245,-0.01,camBody);
-  [-0.13,0.13].forEach(function(dx){
-    cyl(0.035,0.035,0.035,silverDark,dx,0.175,0,camBody,16);
-  });
-  cyl(0.016,0.016,0.02,mat(0xb03046,0.5),0.13,0.2,0.03,camBody,10);
-  var grip=box(0.07,0.2,0.17,camBlack,0.2,-0.01,0.01,camBody);
-  grip.rotation.z=-0.06;
-  /* lens pointing into the shop */
-  var lens1=cyl(0.088,0.092,0.09,camBlack,0,0,0.11,camBody,28);
-  lens1.rotation.x=Math.PI/2;
-  var lens2=cyl(0.078,0.085,0.09,camLeather,0,0,0.19,camBody,28);
-  lens2.rotation.x=Math.PI/2;
-  var focusRing=new THREE.Mesh(new THREE.TorusGeometry(0.082,0.014,10,32),camBlack);
-  focusRing.position.set(0,0,0.16);camBody.add(focusRing);
-  var glassFront=new THREE.Mesh(new THREE.CircleGeometry(0.066,28),
-    new THREE.MeshStandardMaterial({color:0x2a4a7a,roughness:0.08,metalness:0.4,
-      emissive:0x3a6ab8,emissiveIntensity:0.55}));
-  glassFront.position.set(0,0,0.237);camBody.add(glassFront);
-  var glint=new THREE.Mesh(new THREE.CircleGeometry(0.018,14),
-    new THREE.MeshBasicMaterial({color:0xcfe4ff,transparent:true,opacity:0.85}));
-  glint.position.set(0.024,0.026,0.239);camBody.add(glint);
-  /* strap draped down one side */
-  tube([[0.19,0.08,0],[0.3,-0.18,0.06],[0.26,-0.48,0.02],[0.14,-0.62,-0.04]],
-    0.011,mat(0x5c2733,0.9),camBody);
-  /* a soft gold marker so the tap target reads at a glance */
-  cameraMarker=new THREE.Mesh(new THREE.ConeGeometry(0.055,0.11,4),
-    new THREE.MeshStandardMaterial({color:0xf2d98c,roughness:0.3,
-      emissive:0xc9a86a,emissiveIntensity:1.1}));
-  cameraMarker.rotation.x=Math.PI;cameraMarker.rotation.y=Math.PI/4;
-  cameraMarker.position.set(0,1.86,0);cg.add(cameraMarker);
-  cameraGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTex,
-    color:0xffe2a0,transparent:true,opacity:0.45,depthWrite:false,
-    blending:THREE.AdditiveBlending}));
-  cameraGlow.scale.set(0.55,0.55,1);cameraGlow.position.set(0,1.86,0);
-  cg.add(cameraGlow);
 })();
 
 /* ---------- register counter + ghost clerk ----------
@@ -2187,10 +2176,11 @@ function boneBetween(parent,x1,y1,z1,x2,y2,z2,r,material){
    wall: a dark-wood counter with an antique register, and behind
    it the shop clerk — a cat-eared sheet ghost in translucent
    purple, forever bobbing gently. Tapping the counter, the
-   register or the ghost opens the checkout panel (the tried-on
-   accessories go into the BASE cart). No floating name label:
-   the little lavender marker over the register is the invitation,
-   like the gold one over the DSLR. */
+   register or the ghost talks to the clerk: いらっしゃい〜, then
+   the おてつだいしましょうか？ command (写真撮って！ opens the
+   photo space, お会計して！ the checkout panel). No floating
+   name label: the little lavender marker over the ghost's ears
+   is the invitation to talk. */
 var registerGroup=new THREE.Group();registerGroup.position.set(-2.55,0,0);
 scene.add(registerGroup);
 var ghostGroup=null,ghostArmL=null,ghostArmR=null,ghostEyes=[],
@@ -2273,16 +2263,16 @@ var ghostGroup=null,ghostArmL=null,ghostArmR=null,ghostEyes=[],
   var bellBtn=new THREE.Mesh(new THREE.SphereGeometry(0.014,10,8),brassDark);
   bellBtn.position.set(0.02,1.035,2.82);g.add(bellBtn);
   cyl(0.11,0.09,0.02,mat(0x3a3a40,0.5,0.6),-0.08,0.962,3.14,g,20);
-  /* lavender marker bobbing over the register, inviting a tap */
+  /* lavender marker bobbing over the ghost, inviting a tap */
   ghostMarker=new THREE.Mesh(new THREE.ConeGeometry(0.055,0.11,4),
     new THREE.MeshStandardMaterial({color:0xc9b8f2,roughness:0.3,
       emissive:0x8a6fe0,emissiveIntensity:1.15}));
   ghostMarker.rotation.x=Math.PI;ghostMarker.rotation.y=Math.PI/4;
-  ghostMarker.position.set(0.55,1.98,3.05);g.add(ghostMarker);
+  ghostMarker.position.set(-0.28,2.14,3.46);g.add(ghostMarker);
   ghostGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTex,
     color:0xb79ff0,transparent:true,opacity:0.45,depthWrite:false,
     blending:THREE.AdditiveBlending}));
-  ghostGlow.scale.set(0.55,0.55,1);ghostGlow.position.set(0.55,1.98,3.05);
+  ghostGlow.scale.set(0.55,0.55,1);ghostGlow.position.set(-0.28,2.14,3.46);
   g.add(ghostGlow);
 
   /* ----- the clerk: a cat-eared sheet ghost, translucent purple,
@@ -2467,6 +2457,16 @@ var doorMeshes=[];
   var knob=new THREE.Mesh(new THREE.SphereGeometry(0.045,16,12),brass);
   knob.position.set(-0.08,1.02,doorW-0.14);knob.castShadow=true;door.add(knob);doorMeshes.push(knob);
   cyl(0.018,0.018,0.09,brass,-0.04,1.02,doorW-0.14,door).rotation.z=Math.PI/2;
+  /* generous invisible tap target around the whole doorway, frame
+     and the ▼ marker above it included: the slab alone is narrow
+     from the street's angle, and a tap on the marker (which sits
+     above the door) used to miss the door entirely and become a
+     floor walk instead of entering. Added to the scene, not the
+     swinging door, so it stays put while the door opens. */
+  var doorHit=box(0.55,3.0,1.95,new THREE.MeshBasicMaterial({
+    transparent:true,opacity:0,depthWrite:false}),RW/2+0.08,1.5,doorZ);
+  doorHit.castShadow=false;doorHit.receiveShadow=false;
+  doorMeshes.push(doorHit);
 })();
 /* glass furin (wind chime) above the door, inside — hung high enough
    that its paper strip clears the top of the swinging door */
@@ -2772,9 +2772,6 @@ var streetLampLight=null,streetLampGlowMat=null,homeLampLight=null;
 
 /* ---------- avatar's home, at the south end of the street ---------- */
 var HX=42,HZ=42,HW=4.8,HD=3.9,HH=2.9,homeDoorZ=HZ+0.65;
-/* the home table set sits in the middle of the room, one chair
-   on its west side where the avatar sits for cocoa */
-var HTX=HX,HTZ=HZ;
 var homeDoorPivot=new THREE.Group();
 var homeDoorMeshes=[];
 var homeCat=null,catBubbleUntil=0,catBubbleEl=null;
@@ -2782,11 +2779,10 @@ var homeCat=null,catBubbleUntil=0,catBubbleEl=null;
 var recordGroup=null,recordDisc=null,recordArm=null,
     recordLampMat=null,recordGlow=null,recordSpin=0;
 /* tappable home furniture + the little home actions (sleep /
-   cocoa / hair brushing). homeAction is null while the avatar is
-   free; while it runs, canvas taps never become a three-step walk */
-var homeBedGroup=null,homeMirrorGroup=null,homeTableGroup=null,
-    homeTableTop=null,homeCupGroup=null,homeBlanketCover=null,
-    homeLampShadeMat=null,homeSteam=[];
+   hair brushing). homeAction is null while the avatar is free;
+   while it runs, canvas taps never become a three-step walk */
+var homeBedGroup=null,homeMirrorGroup=null,homeBlanketCover=null,
+    homeLampShadeMat=null;
 var homeAction=null,homeSleeping=false,homeDim=0,catSleepK=0;
 var homeBubbleEl=null,homeBubbleUntil=0,homeBubbleText='',
     homeBubblePos=new THREE.Vector3();
@@ -3004,69 +3000,6 @@ var homeBubbleEl=null,homeBubbleUntil=0,homeBubbleText='',
   [-0.09,0.09].forEach(function(dx){
     var slip=box(0.11,0.045,0.27,mat(0xd9a7b4,0.97),bedX-0.75+dx,0.03,bedZ-0.4);
     slip.rotation.y=0.15;});
-  /* table set in the middle of the room, on the rug: a round
-     table, one chair on the west side, and a cup of cocoa
-     steaming beside it — tap the cup to sit down and drink it.
-     Clear of the bed, vanity, record player, cat and door swing */
-  homeTableGroup=new THREE.Group();
-  homeTableGroup.position.set(HTX,0,HTZ);scene.add(homeTableGroup);
-  var tblWood=mat(0x7a5c40,0.85),tblCream=mat(0xf0e6d6,0.8);
-  homeTableTop=cyl(0.46,0.46,0.045,tblCream,0,0.72,0,homeTableGroup,36);
-  cyl(0.47,0.47,0.02,tblWood,0,0.695,0,homeTableGroup,36);
-  cyl(0.34,0.34,0.008,mat(0xe8c8d2,0.97),0,0.748,0,homeTableGroup,32); /* doily */
-  cyl(0.045,0.06,0.66,tblWood,0,0.36,0,homeTableGroup,14);
-  cyl(0.27,0.29,0.04,tblWood,0,0.02,0,homeTableGroup,24);
-  function homeChair(x,z,ry){
-    var ch=new THREE.Group();ch.position.set(x,0,z);ch.rotation.y=ry;
-    homeTableGroup.add(ch);
-    box(0.42,0.05,0.4,tblWood,0,0.45,0,ch);
-    box(0.38,0.05,0.36,mat(0xd9a7b4,0.97),0,0.49,0,ch);
-    [[-0.17,-0.15],[0.17,-0.15],[-0.17,0.15],[0.17,0.15]].forEach(function(p){
-      cyl(0.022,0.018,0.45,tblWood,p[0],0.225,p[1],ch,10);});
-    [-0.17,0.17].forEach(function(px){
-      cyl(0.02,0.02,0.52,tblWood,px,0.72,-0.18,ch,10);});
-    box(0.4,0.09,0.035,tblWood,0,0.94,-0.18,ch);
-    box(0.4,0.06,0.03,tblWood,0,0.76,-0.18,ch);
-    return ch;
-  }
-  homeChair(-0.56,0,Math.PI/2);   /* the one chair: the avatar's seat */
-  /* saucer stays on the table; the cup itself travels to the mouth */
-  cyl(0.095,0.06,0.018,mat(0xfbf7ec,0.5),-0.24,0.752,0,homeTableGroup,24);
-  homeCupGroup=new THREE.Group();
-  homeCupGroup.position.set(HTX-0.24,0.762,HTZ);scene.add(homeCupGroup);
-  cyl(0.058,0.046,0.105,mat(0xe8a7bc,0.55),0,0.052,0,homeCupGroup,24);
-  cyl(0.05,0.05,0.012,mat(0x5a3a28,0.35),0,0.1,0,homeCupGroup,24); /* cocoa */
-  var mallow=new THREE.Mesh(new THREE.SphereGeometry(0.022,12,10),
-    mat(0xfffaf2,0.9));
-  mallow.position.set(0.018,0.112,0.01);mallow.scale.y=0.7;
-  homeCupGroup.add(mallow);
-  var cupHandle=new THREE.Mesh(new THREE.TorusGeometry(0.034,0.009,8,20),
-    mat(0xe8a7bc,0.55));
-  cupHandle.position.set(0,0.055,-0.062);cupHandle.castShadow=true;
-  homeCupGroup.add(cupHandle);
-  /* generous invisible tap target around the little cup */
-  var cupHit=cyl(0.25,0.25,0.52,new THREE.MeshBasicMaterial({
-    transparent:true,opacity:0,depthWrite:false}),0,0.16,0,homeCupGroup,12);
-  cupHit.castShadow=false;cupHit.receiveShadow=false;
-  /* a tiny vase and a book keep the cocoa company */
-  cyl(0.035,0.05,0.13,mat(0x9fb8d8,0.6),0.19,0.815,-0.16,homeTableGroup,14);
-  [[0.19,1.02,-0.16,0xe8a7bc],[0.13,0.97,-0.11,0xf4efe2],
-   [0.25,0.98,-0.2,0xd96a8a]].forEach(function(f){
-    tube([[0.19,0.87,-0.16],[f[0],f[1]-0.04,f[2]]],0.006,
-      mat(0x5d7d46,0.95),homeTableGroup);
-    var bloom=new THREE.Mesh(new THREE.SphereGeometry(0.032,12,10),
-      mat(f[3],0.9));
-    bloom.position.set(f[0],f[1],f[2]);bloom.castShadow=true;
-    homeTableGroup.add(bloom);
-  });
-  box(0.2,0.035,0.15,mat(0x6e3542,0.85),0.17,0.77,0.19,homeTableGroup).rotation.y=-0.4;
-  box(0.18,0.012,0.13,mat(0xf4efe2,0.95),0.17,0.79,0.19,homeTableGroup).rotation.y=-0.4;
-  /* cocoa steam: three soft sprites that keep rising over the cup */
-  for(var sti=0;sti<3;sti++){
-    var steam=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTex,
-      color:0xffffff,transparent:true,opacity:0.3,depthWrite:false}));
-    steam.scale.set(0.11,0.16,1);scene.add(steam);homeSteam.push(steam);
-  }
   /* white cat sitting near the avatar, watching the room */
   var catG=new THREE.Group();
   catG.position.set(HX+0.82,0,HZ-0.78);catG.rotation.y=0.25;scene.add(catG);
@@ -3408,6 +3341,19 @@ var jellyfish=[];
    triangular silhouette, big ears, cream skin, ink outline) ---------- */
 var avatar=new THREE.Group(),avatarBody=new THREE.Group();
 var armL,armR,legL,legR,eyeGroups=[],hairGroups={},accGroups={};
+/* resting arm angle (rad, outward from the shoulder): the arms
+   hang clearly away from the body with the hands beside the
+   hips / thighs, so the arms and long sleeves read in every
+   scene. Sign convention: an arm hangs along local -y, and
+   rotating that by +z moves the hand toward +x — so the right
+   arm (at +x) rests at +ARM_REST and the left at -ARM_REST.
+   (The signs were once flipped, which folded both arms inward
+   across the torso where the body and hair hid them.) */
+var ARM_REST=0.46;
+function setArmRest(){
+  if(armL)armL.rotation.z=-ARM_REST;
+  if(armR)armR.rotation.z=ARM_REST;
+}
 var irisTex=canvasTex(128,128,function(g,w,h){
   var gr=g.createLinearGradient(0,0,0,h);
   gr.addColorStop(0,'#5a6cae');gr.addColorStop(0.45,'#93a8d8');
@@ -3676,7 +3622,7 @@ avatar.add(avatarBody);scene.add(avatar);
   /* slim arms + legs */
   function arm(s){
     var g=new THREE.Group();g.position.set(s*0.17,1.04,0);
-    g.rotation.z=s*-0.12;avatarBody.add(g);
+    g.rotation.z=s*ARM_REST;avatarBody.add(g);
     /* round shoulder ball + bell sleeve with a rolled, soft hem */
     var shoulder=part(new THREE.SphereGeometry(0.082,18,14),sleeveMat,0,0.01,0,g,1.05);
     shoulder.scale.set(1,0.95,1);
@@ -4760,8 +4706,8 @@ var mirrorHand=null,mirrorHandRings={},mirrorHandBracelet=null;
 })();
 
 /* ---------- photo space stage ----------
-   A third little stage, reached by tapping the DSLR by the
-   door. The avatar stands big and front-facing (hair, outfit
+   A third little stage, reached by asking the ghost clerk
+   写真撮って！. The avatar stands big and front-facing (hair, outfit
    and accessories carry over, as on the try-on screens) in
    front of a painted backdrop the user can swap. */
 var PHOTO_X=140;
@@ -5440,9 +5386,11 @@ function threeStepTarget(tx,tz,speed){
 }
 function tapAt(cx,cy){
   if(dressScreen)return;   /* on a try-on screen, only the panel acts */
+  hideGhostCard();   /* a canvas tap dismisses the clerk's command;
+                        tapping the clerk again reopens it below */
   var ndc=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);
   ray.setFromCamera(ndc,camera);
-  /* while a home action runs (sleeping, cocoa, brushing) canvas
+  /* while a home action runs (sleeping, brushing) canvas
      taps never become a walk, a meow or a record toggle: the only
      tap that does anything is waking up, on the bed / cat / avatar */
   if(avatarLoc==='home'&&homeAction){
@@ -5462,22 +5410,15 @@ function tapAt(cx,cy){
   if(avatarLoc==='home'&&recordGroup&&ray.intersectObject(recordGroup,true).length){
     toggleMusic(true,true);return;
   }
-  /* home furniture: bed = sleep, cocoa cup = drink, mirror = brush
-     hair. Checked before the door and any floor walk, so these taps
-     never turn into a three-step stroll */
+  /* home furniture: bed = sleep, mirror = brush hair. Checked
+     before the door and any floor walk, so these taps never turn
+     into a three-step stroll */
   if(avatarLoc==='home'&&!avatarBusy){
     if(homeBedGroup&&ray.intersectObject(homeBedGroup,true).length){
       startHomeAction('sleep');return;
     }
-    if(homeCupGroup&&ray.intersectObject(homeCupGroup,true).length){
-      startHomeAction('cocoa');return;
-    }
     if(homeMirrorGroup&&ray.intersectObject(homeMirrorGroup,true).length){
       startHomeAction('brush');return;
-    }
-    if(homeTableTop&&ray.intersectObject(homeTableTop,false).length){
-      setStatus('テーブルセットだよ。コップをタップするとココアが飲めるね。');
-      return;
     }
   }
   if(avatarLoc==='home'&&ray.intersectObjects(homeDoorMeshes,false).length){
@@ -5499,21 +5440,17 @@ function tapAt(cx,cy){
      try-on screens — checked before any floor walk, so those taps
      never turn into a three-step stroll */
   if((avatarLoc==='shop'||avatarLoc==='rack'||avatarLoc==='mirror')&&!avatarBusy){
-    /* the DSLR by the door opens the photo space */
-    if(avatarLoc==='shop'&&ray.intersectObject(cameraGroup,true).length){
-      openDressScreen('photo');return;
-    }
-    /* the register counter and its ghost clerk: checkout, never a walk */
+    /* the register counter and its ghost clerk: talk to the clerk
+       (写真撮って！ / お会計して！), never a walk */
     if(avatarLoc==='shop'&&ray.intersectObject(registerGroup,true).length){
-      openCheckout();return;
+      talkToGhost();return;
     }
     if(avatarLoc==='shop'&&ray.intersectObject(tub,true).length){
       setStatus('猫足バスタブだよ。青緑のお湯がゆらゆら……ぽたっ。');
       return;
     }
     if(ray.intersectObject(skeletonGroup,true).length){
-      setStatus('骨格標本だよ。本棚のそばで、静かに見守ってるね。');
-      return;
+      recommendSkeleton();return;
     }
     if(ray.intersectObject(sewingGroup,true).length){
       setStatus('アンティークのミシン台だよ。ギンガムの布を縫ってるところ。');
@@ -5575,17 +5512,21 @@ function tapAt(cx,cy){
           free:{bounds:[HX-2.35,HX+2.35,HZ-1.8,HZ+1.9],
             obstacles:[[HX-0.85,HZ-1.53,0.78],[HX+0.38,HZ-1.48,0.52],
               [HX+2.02,HZ-1.53,0.36],[HX+1.72,HZ+0.1,0.72],[HX+1.72,HZ+1.55,0.72],
-              [HX+0.82,HZ-0.78,0.34],[HTX,HTZ,0.62],[HTX-0.56,HTZ,0.4]]},
+              [HX+0.82,HZ-0.78,0.34]]},
           status:'おうちの中を3歩てくてく……'}],
-          arriveAt('home','今日はどんなヘアメイクで出かける？',null,avatarHeading));
+          /* at home she settles facing us (the camera side), not
+             the door, so her face stays in view */
+          arriveAt('home','今日はどんなヘアメイクで出かける？',null,0));
       }
       return;
     }
     /* shop interior */
     var sx=THREE.MathUtils.clamp(floorPt.x,-4.45,4.45);
     var sz=THREE.MathUtils.clamp(floorPt.z,-2.55,2.55);
-    /* the register's patch of floor opens the checkout too */
-    if(sx>-3.7&&sx<-1.4&&sz>2.1){openCheckout();return;}
+    /* the register's patch of floor talks to the clerk too */
+    if(sx>-3.7&&sx<-1.4&&sz>2.1){talkToGhost();return;}
+    /* the skeleton's patch of floor asks for its recommendation */
+    if(sx<-3.85&&sz>-0.15&&sz<1.25){recommendSkeleton();return;}
     /* floor taps landing on the table / racks open the same try-on
        screens as tapping the furniture itself. The mirror's patch
        of floor does nothing, like the mirror itself. */
@@ -5596,18 +5537,19 @@ function tapAt(cx,cy){
       openDressScreen('rack');return;
     }
     if(sz<-2.05&&sx>-0.1&&sx<1.9)return;
-    /* the camera tripod's patch of floor opens the photo space too */
-    if(sx>3.85&&sz>0.45&&sz<1.6){openDressScreen('photo');return;}
     /* the bookshelf corner: link, not a walk */
     if(sx<-3.55&&sz<-1.25){openBookshelfLink();return;}
     if(Math.hypot(sx-avatar.position.x,sz-avatar.position.z)>0.3){
-      if(!followCam)followCam=camFollow(sph.az,sph.pol,Math.min(sph.dist,8.5));
+      /* follow from the south, high over the low front wall: the
+         entry overview's own angle, followed to the door corner,
+         would put the camera behind the east wall again */
+      if(!followCam)followCam=camFollow(0.38,0.98,6.6);
       var shopDest=threeStepTarget(sx,sz,1.6);
       queuePath([{x:shopDest.x,z:shopDest.z,speed:1.6,maxTravel:shopDest.maxTravel,
         free:{bounds:[-4.45,4.45,-2.55,2.55],
           obstacles:[[-0.7,0.1,1.0],[1.05,0.1,1.0],[-3.1,3.0,0.62],[-2.0,3.0,0.62],[-4.55,-2.45,0.72],[-3.72,-3.4,0.68],[-3.85,-2.35,0.4],
             [4.5,-0.9,0.8],[2.6,-2.75,0.9],[1.8,2.75,0.9],[-4.5,2.3,0.6],[3.05,3.08,0.68],[4.1,3.08,0.68],
-            [-4.52,0.55,0.48],[-0.8,3.16,0.78],[4.32,1.02,0.42]]},
+            [-4.52,0.55,0.48],[-0.8,3.16,0.78]]},
         status:'店内を3歩てくてく……ガラステーブルやラックをタップすると試着できるよ。'}],
         arriveAt('shop',null,null,avatarHeading));
     }
@@ -6442,8 +6384,8 @@ buildRibbonRows();
 renderAccList();
 
 /* ---------- checkout at the register (BASE cart) ----------
-   Tapping the register counter or the ghost clerk opens this
-   panel with whatever accessories are currently tried on.
+   Asking the ghost clerk お会計して！ opens this panel with
+   whatever accessories are currently tried on.
    BASE (yakouchuumu.theshop.jp) adds to its cart through the
    product page's own form: a POST to /cart/add/yakouchuumu-theshop-jp
    with shopID, the item id, amount, the variation id in `select`
@@ -6553,6 +6495,49 @@ function showGhostBubble(text){
   el.textContent=text;
   ghostBubbleUntil=performance.now()+2800;
 }
+/* talking to the clerk: いらっしゃい〜 first, then the command
+   card — 写真撮って！ goes to the photo space (the old DSLR tap's
+   job), お会計して！ opens the checkout panel below. Tapping the
+   register counter or its patch of floor lands here too, so the
+   register never contradicts the conversation. */
+var ghostTalkTimer=null;
+function hideGhostCard(){
+  if(ghostTalkTimer){clearTimeout(ghostTalkTimer);ghostTalkTimer=null;}
+  var card=document.getElementById('ghostCard');
+  if(card)card.hidden=true;
+}
+function talkToGhost(){
+  if(avatarLoc!=='shop'||dressScreen||avatarBusy)return;
+  document.getElementById('checkoutCard').hidden=true;
+  hideGhostCard();
+  showGhostBubble('いらっしゃい〜');
+  setStatus('猫耳のおばけ店員さんだよ。');
+  ghostTalkTimer=setTimeout(function(){
+    ghostTalkTimer=null;
+    if(avatarLoc!=='shop'||dressScreen)return;
+    showGhostBubble('おてつだいしましょうか？');
+    document.getElementById('ghostCard').hidden=false;
+  },reducedMotion?250:950);
+}
+document.getElementById('ghostCardClose').addEventListener('click',hideGhostCard);
+document.getElementById('ghostPhotoBtn').addEventListener('click',function(){
+  hideGhostCard();
+  openDressScreen('photo');
+});
+document.getElementById('ghostCheckoutBtn').addEventListener('click',function(){
+  hideGhostCard();
+  openCheckout();
+});
+/* the skeleton specimen recommends one real piece at random */
+var skeletonBubbleUntil=0;
+function recommendSkeleton(){
+  var prod=PRODUCTS[Math.floor(Math.random()*PRODUCTS.length)];
+  var text='今日のおすすめは'+prod.name+'だよ～';
+  var el=document.getElementById('skeletonBubble');
+  el.textContent=text;
+  skeletonBubbleUntil=performance.now()+4600;
+  setStatus(text);
+}
 function updateCheckoutButton(){
   var addBtn=document.getElementById('coAddBtn');
   var n=checkoutEntries.length;
@@ -6627,7 +6612,7 @@ function openCheckout(){
       :'ボタンを押すと、新しいタブでカートが開くよ。入ってるのを確認して、'+
         'お会計はそのカートのタブでしてね。'+
         'すでにカートに入っているものは、その分増えるよ。送料はカートで確認してね。';
-    showGhostBubble('いらっしゃい〜');
+    showGhostBubble('お会計するね〜');
     setStatus('レジだよ。試着中の'+checkoutEntries.length+
       '点を、BASEのカートに入れられるよ。');
   }else{
@@ -6681,7 +6666,7 @@ document.getElementById('coForm').addEventListener('submit',function(){
 /* ---------- photo space controls ---------- */
 var eyePoseScale=[1,1];
 function resetPhotoPose(){
-  armL.rotation.z=0.12;armR.rotation.z=-0.12;
+  setArmRest();
   legL.rotation.x=0;legR.rotation.x=0;
   avatarBody.rotation.set(0,0,0);
   avatarBody.position.y=0;
@@ -6713,7 +6698,7 @@ var PHOTO_POSES=[
     armR.rotation.z=2.32;eyePoseScale=[1,0.12];
   }],
   ['smile','にっこり',function(){
-    armL.rotation.z=0.48;armR.rotation.z=-0.48;
+    armL.rotation.z=-0.52;armR.rotation.z=0.52;
     eyePoseScale=[0.22,0.22];avatarBody.position.y=0.03;
   }],
   ['jump','ジャンプ',function(){
@@ -6723,7 +6708,7 @@ var PHOTO_POSES=[
   }],
   ['bow','おじぎ',function(){
     avatarBody.rotation.x=0.36;
-    armL.rotation.z=0.3;armR.rotation.z=-0.3;
+    armL.rotation.z=-0.34;armR.rotation.z=0.34;
   }],
   ['spin','くるっと',function(){spinAvatar(0);}]
 ];
@@ -6807,7 +6792,7 @@ document.getElementById('shutterBtn').addEventListener('click',function(){
     c.shadowBlur=0;
     if(photoLogoImg.complete&&photoLogoImg.naturalWidth){
       var r=Math.round(Math.min(out.width,out.height)*0.075);
-      var cx=out.width-m*1.6-r,cy=out.height-m*1.6-r;
+      var cx=m*1.6+r,cy=m*1.6+r;   /* logo top-left, like the frame */
       c.save();
       c.beginPath();c.arc(cx,cy,r,0,7);c.clip();
       c.drawImage(photoLogoImg,cx-r,cy-r,r*2,r*2);
@@ -6895,8 +6880,8 @@ function arriveAt(loc,status,cam,heading){
   };
 }
 
-/* ---------- home actions: sleep / cocoa / hair brushing ----------
-   Tapping the bed, the cocoa cup or the vanity mirror walks the
+/* ---------- home actions: sleep / hair brushing ----------
+   Tapping the bed or the vanity mirror walks the
    avatar over (a real walk, not the three-step tap walk) and then
    plays a little pose timeline. avatarBusy stays true throughout,
    and tapAt() refuses every canvas tap while homeAction runs —
@@ -6942,10 +6927,6 @@ function startHomeAction(kind){
   homeAction={kind:kind,phase:'walk',t:0};
   avatarBusy=true;poseHeading=null;updateNav();
   var pts=[],cam=null;
-  /* the table set now stands in the middle of the room, so the
-     walks to the bed, the cocoa chair and the vanity route
-     around it (south side for the bed and cocoa, north side
-     for the mirror) instead of crossing through it */
   if(kind==='sleep'){
     if(avatar.position.x<HX+0.55){
       pts.push({x:HX-0.95,z:HZ+1.05});
@@ -6954,15 +6935,6 @@ function startHomeAction(kind){
     pts.push({x:HX+0.9,z:HZ+0.75});
     pts[0].status='ベッドへ行くね。今日はもうおやすみ…';
     cam=camFollow(0.6,1.08,5.6);
-  }else if(kind==='cocoa'){
-    if(avatar.position.x>HX-0.15){
-      pts.push({x:HX+0.85,z:HZ+0.95});
-      pts.push({x:HX-0.15,z:HZ+1.12});
-    }
-    pts.push({x:HX-1.18,z:HZ+0.5});
-    pts.push({x:HTX-0.56,z:HTZ});
-    pts[0].status='ココアだ。テーブルに座るね。';
-    cam=camFollow(0.5,1.12,4.9);
   }else{ /* brush */
     if(avatar.position.x>HX+0.2){
       pts.push({x:HX+0.85,z:HZ-0.15});
@@ -6976,8 +6948,7 @@ function startHomeAction(kind){
   queuePath(pts,function(){
     if(!homeAction)return;
     homeAction.phase='act';homeAction.t=0;
-    if(kind==='cocoa')setStatus('あたたかいココア。ふーふー…');
-    else if(kind==='brush'){
+    if(kind==='brush'){
       ensureHomeBrush();homeBrush.visible=true;
       setStatus('ブラシでさらさら、とかしていくよ。');
     }
@@ -6997,14 +6968,10 @@ function finishHomeAction(status,heading){
   avatarBody.rotation.set(0,0,0);
   avatarBody.position.set(0,0,0);
   avatar.position.y=0;
-  armL.rotation.set(0,0,0.12);armR.rotation.set(0,0,-0.12);
+  armL.rotation.set(0,0,-ARM_REST);armR.rotation.set(0,0,ARM_REST);
   legL.rotation.x=0;legR.rotation.x=0;
   eyePoseScale=[1,1];
   if(homeBrush)homeBrush.visible=false;
-  if(homeCupGroup){
-    homeCupGroup.position.set(HTX-0.24,0.762,HTZ);
-    homeCupGroup.rotation.set(0,0,0);
-  }
   if(homeBlanketCover)homeBlanketCover.visible=false;
   if(homeCat){
     homeCat.g.position.copy(homeCat.homePos);
@@ -7026,18 +6993,6 @@ function finishHomeAction(status,heading){
 function resetHomeAction(){
   if(homeAction||homeDim>0)finishHomeAction(null,avatarHeading);
 }
-function updateSteam(){
-  if(!homeCupGroup)return;
-  var p=homeCupGroup.position;
-  homeSteam.forEach(function(s,i){
-    var k=reducedMotion?0.35:((elapsed*0.32+i/3)%1);
-    s.position.set(p.x+Math.sin(elapsed*2+i*2.1)*0.02*(0.4+k),
-      p.y+0.17+k*0.24,p.z+Math.cos(elapsed*1.7+i)*0.012);
-    var sc=0.09+k*0.13;
-    s.scale.set(sc,sc*1.5,1);
-    s.material.opacity=0.3*(1-k)*(homeSleeping?0.2:1);
-  });
-}
 function poseSleep(k,coverK,catK){
   /* k: 0 standing at the bedside, 1 lying on the bed */
   avatar.position.x=hLerp(HX+0.9,HX+1.56,k);
@@ -7047,8 +7002,8 @@ function poseSleep(k,coverK,catK){
   avatarBody.rotation.x=-Math.PI/2*k;
   avatarBody.rotation.z=0;
   avatarBody.position.y=0;
-  armL.rotation.set(0,0,hLerp(0.12,0.3,k));
-  armR.rotation.set(0,0,hLerp(-0.12,-0.3,k));
+  armL.rotation.set(0,0,hLerp(-ARM_REST,-0.22,k));
+  armR.rotation.set(0,0,hLerp(ARM_REST,0.22,k));
   legL.rotation.x=0;legR.rotation.x=0;
   var eye=hLerp(1,0.08,hClamp01((k-0.55)/0.45));
   eyePoseScale=[eye,eye];
@@ -7083,7 +7038,6 @@ function poseSleep(k,coverK,catK){
   }
 }
 function updateHomeAction(dt){
-  updateSteam();
   if(homeDim>0||homeAction)applyHomeDim();
   if(!homeAction||homeAction.phase==='walk')return;
   var a=homeAction;
@@ -7107,43 +7061,13 @@ function updateHomeAction(dt){
     }else if(a.phase==='wake'){
       avatarBody.position.z=0;
       poseSleep(1-hSeg(t,0.7,1.9),1-hSeg(t,0,0.9),1-hSeg(t,0.3,1.5));
-      avatarHeading=hLerp(0,-Math.PI/2,hSeg(t,1.4,2.0));
+      /* she settles facing us (the camera side), not the door */
+      avatarHeading=0;
       homeDim=1-hSeg(t,0,1.1);applyHomeDim();
       if(t>=2.05){
-        finishHomeAction('おはよう。よく眠れたよ。今日はどんなヘアメイクで出かける？',-Math.PI/2);
+        finishHomeAction('おはよう。よく眠れたよ。今日はどんなヘアメイクで出かける？',0);
         burstSparkle();
       }
-    }
-    return;
-  }
-  if(a.kind==='cocoa'){
-    var sit=hSeg(t,0,0.65)*(1-hSeg(t,5.05,5.7));
-    var pick=hSeg(t,0.75,1.45)*(1-hSeg(t,4.25,4.95));
-    var tilt=0;
-    if(t>1.55&&t<4.16){
-      var sipP=(t-1.55)/0.87;
-      tilt=Math.max(0,Math.sin((sipP%1)*Math.PI));
-    }
-    avatarHeading=Math.PI/2;
-    avatarBody.position.y=-0.27*sit;
-    avatarBody.rotation.x=0.14*pick+0.1*tilt;
-    avatarBody.rotation.z=0;
-    legL.rotation.x=-1.32*sit;legR.rotation.x=-1.32*sit;
-    armR.rotation.set(hLerp(-0.35*sit,-2.0,pick),0,hLerp(-0.12,-0.42,pick));
-    armL.rotation.set(hLerp(-0.35*sit,-1.15,pick),0,hLerp(0.12,0.38,pick));
-    eyePoseScale=[hLerp(1,0.25,tilt),hLerp(1,0.25,tilt)];
-    if(homeCupGroup){
-      homeCupGroup.position.set(
-        hLerp(HTX-0.24,HTX-0.2,pick),
-        hLerp(0.762,1.0,pick)+Math.sin(pick*Math.PI)*0.05,
-        HTZ);
-      homeCupGroup.rotation.z=0.55*tilt;
-    }
-    if(t>2.1&&t<3.9)
-      showHomeBubble('ほっ…',HTX-0.56,1.62,HTZ,500);
-    if(t>=5.75){
-      finishHomeAction('ほっとしたね。ココア、ごちそうさま。',0);
-      burstSparkle();
     }
     return;
   }
@@ -7155,8 +7079,8 @@ function updateHomeAction(dt){
   avatarBody.rotation.x=0.06*raise;
   avatarBody.rotation.z=0.05*stroke*raise;
   armR.rotation.set(-0.45*raise+0.12*stroke*raise,0,
-    hLerp(-0.12,2.92,raise)+0.22*stroke*raise);
-  armL.rotation.set(-0.55*raise,0,hLerp(0.12,0.3,raise));
+    hLerp(ARM_REST,2.92,raise)+0.22*stroke*raise);
+  armL.rotation.set(-0.55*raise,0,hLerp(-ARM_REST,-0.3,raise));
   legL.rotation.x=0;legR.rotation.x=0;
   eyePoseScale=[hLerp(1,0.35,raise),hLerp(1,0.35,raise)];
   if(t>1.0&&t<3.3)
@@ -7187,14 +7111,25 @@ function enterShopScene(then){
       avatarHeading=-0.7;poseHeading=-0.7;spinT=0;
       avatarLoc='shop';
       if(shopClosedShell)shopClosedShell.visible=false;
-      followCam=camFollow(0.55,1.08,6.2);
-      target.set(4.25,0.6,2.1);sph.az=0.55;sph.pol=1.08;sph.dist=6.2;
+      /* land on the dollhouse overview of the whole interior, the
+         same framing as the #shop deep link. A follow-cam centred
+         on the avatar at the door (east wall, x=4.25) puts the
+         camera itself outside the east wall, so the wall hid the
+         avatar and the shop and the scene change looked broken.
+         From the south, high over the low cutaway front wall, the
+         avatar by the door and the whole shop stay in view. Set
+         outright inside the whiteout: no swoop through the wall. */
+      followCam=null;camGoal=null;
+      var aspect=window.innerWidth/Math.max(1,window.innerHeight);
+      if(aspect<0.85){target.set(-0.1,0.8,-0.3);sph.az=0.42;sph.pol=1.02;sph.dist=10.2;}
+      else if(aspect<1.25){target.set(-0.25,0.85,-0.45);sph.az=0.48;sph.pol=1.03;sph.dist=8.6;}
+      else{target.set(-0.35,0.85,-0.55);sph.az=0.52;sph.pol=1.04;sph.dist=7.4;}
       setDoor(false);   /* closes behind her, furin again */
       document.getElementById('shopCard').hidden=true;
       if(then){then();}
       else{
         avatarBusy=false;
-        setStatus('入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。');
+        setStatus('入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。おばけ店員さんに話しかけると、写真やお会計もできるね。');
         updateNav();burstSparkle();
       }
     });
@@ -7204,6 +7139,7 @@ function enterShopScene(then){
    then the scene whiteouts back to the street in front of the
    shop, the closed shell standing again behind her */
 function exitShopScene(){
+  hideGhostCard();
   avatarBusy=true;updateNav();
   setDoor(true);
   setStatus('ちりん……またね、夜光昼夢。');
@@ -7234,6 +7170,7 @@ function dressCamDist(){
   return THREE.MathUtils.clamp(1.62/(0.768*aspect),3.35,4.55);
 }
 function openDressScreen(kind){
+  hideGhostCard();
   if(dressScreen||avatarBusy)return;
   if(avatarLoc!=='shop'&&avatarLoc!=='rack'&&avatarLoc!=='mirror')return;
   dressReturn={x:avatar.position.x,z:avatar.position.z,y:avatar.position.y,
@@ -7249,7 +7186,8 @@ function openDressScreen(kind){
     avatarLoc=kind;
     /* mirror screen: right arm raised beside the face, gazing into
        the hand; rack / photo screens: arms down, facing us */
-    armR.rotation.z=kind==='mirror'?2.32:-0.12;
+    armL.rotation.z=-ARM_REST;
+    armR.rotation.z=kind==='mirror'?2.32:ARM_REST;
     if(kind==='photo')resetPhotoPose();
     eyeGroups.forEach(function(e,i){
       e.position.x=(i===0?-0.105:0.105)+(kind==='mirror'?0.015:0);
@@ -7286,8 +7224,7 @@ function closeDressScreen(){
       followCam=ret.followCam;
     }
     avatarLoc='shop';spinT=0;setShopScene(true);
-    armR.rotation.z=-0.12;
-    resetPhotoPose();
+    resetPhotoPose();   /* arms back to their resting angle */
     eyeGroups.forEach(function(e,i){e.position.x=i===0?-0.105:0.105;});
     setStatus('店内に戻ったよ。着けたものはそのまま付いてるよ。');
     avatarBusy=false;updateNav();
@@ -7369,7 +7306,7 @@ function goDestination(dest){
       else if(avatarLoc==='mirror')pts=[{x:2.4,z:-1.6},{x:3.7,z:0.6},{x:4.25,z:2.1}];
       else pts=[{x:4.25,z:2.1}];
       pts[pts.length-1].status='ドアの前だよ。開けるね。';
-      pts[pts.length-1].cam=camFollow(1.1,1.12,7.6);
+      pts[pts.length-1].cam=camFollow(0.2,1.06,6.6);
       queuePath(pts,function(){exitShopScene();});
     }
   }
@@ -7655,6 +7592,15 @@ function updateLabels(){
       ghostBubbleEl.style.top=((-projV.y*0.5+0.5)*window.innerHeight)+'px';
     }else ghostBubbleEl.style.opacity='0';
   }
+  var skeletonBubbleEl=document.getElementById('skeletonBubble');
+  if(skeletonBubbleEl){
+    if(performance.now()<skeletonBubbleUntil&&avatarLoc==='shop'&&!dressScreen){
+      projV.set(-4.52,2.02,0.55).project(camera);
+      skeletonBubbleEl.style.opacity=projV.z>1?'0':'1';
+      skeletonBubbleEl.style.left=((projV.x*0.5+0.5)*window.innerWidth)+'px';
+      skeletonBubbleEl.style.top=((-projV.y*0.5+0.5)*window.innerHeight)+'px';
+    }else skeletonBubbleEl.style.opacity='0';
+  }
   doorMarkers.forEach(function(m){
     if(avatarLoc!=='street'){m.el.style.display='none';return;}
     projV.copy(m.v).project(camera);
@@ -7712,8 +7658,8 @@ function resize(){
 window.addEventListener('resize',resize);resize();
 (function(){var a=window.innerWidth/window.innerHeight;
   /* portrait: pull back and aim a little east, so the bed (where
-     the page now opens, asleep) and the table in the middle of
-     the room both stay in frame instead of cropping off right */
+     the page now opens, asleep) stays in frame instead of
+     cropping off right */
   if(a<0.8){VIEWS.home.dist=10.6;VIEWS.home.t=[HX+0.4,0.95,HZ+0.1];
     VIEWS.street.dist=18;VIEWS.all.dist=30;}
   else if(a<1.25){VIEWS.home.dist=8.2;VIEWS.home.t=[HX+0.05,0.95,HZ];
@@ -7775,7 +7721,7 @@ function animate(){
   applyCam();
   updateFilmLook();   /* リアル寄りの店内: always on inside the shop */
   updateAvatar(dt);
-  updateHomeAction(dt);   /* sleep / cocoa / brushing poses + steam */
+  updateHomeAction(dt);   /* sleep / brushing poses */
   updateTub(dt);
   /* street lamp flickers faintly, like an old bulb */
   if(streetLampLight){
@@ -7796,17 +7742,7 @@ function animate(){
     bellPivot.rotation.x=Math.cos(elapsed*5.6)*0.18*bellSwing;
     bellSwing*=Math.pow(0.55,dt);
   }else{bellPivot.rotation.z=0;bellPivot.rotation.x=0;}
-  /* camera marker bobs and glows; the sewing machine idles */
-  if(cameraMarker&&!reducedMotion){
-    cameraMarker.position.y=1.86+Math.sin(elapsed*2.4)*0.045;
-    cameraMarker.rotation.y=Math.PI/4+elapsed*1.2;
-    if(cameraGlow){
-      cameraGlow.position.y=cameraMarker.position.y;
-      var glowK=0.5+Math.sin(elapsed*2.4)*0.14;
-      cameraGlow.scale.set(glowK,glowK,1);
-      cameraGlow.material.opacity=0.38+Math.sin(elapsed*2.4)*0.14;
-    }
-  }
+  /* the sewing machine idles (needle + handwheel, below) */
   /* the ghost clerk floats behind the register, always: a slow
      bob and sway, little hands paddling, an ear twitch and blinks
      (gentler under reduced motion, but never quite still) */
@@ -7824,7 +7760,7 @@ function animate(){
     var gBlink=(elapsed%4.3)>4.14?0.12:1;
     ghostEyes.forEach(function(e){e.scale.y=1.3*gBlink;});
     if(ghostMarker&&!reducedMotion){
-      ghostMarker.position.y=1.98+Math.sin(elapsed*2.4+1.2)*0.045;
+      ghostMarker.position.y=2.14+Math.sin(elapsed*2.4+1.2)*0.045;
       ghostMarker.rotation.y=Math.PI/4+elapsed*1.2;
       if(ghostGlow){
         ghostGlow.position.y=ghostMarker.position.y;
