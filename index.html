@@ -6226,10 +6226,6 @@ OUTFITS.forEach(function(o){
   });
   outfitRow.appendChild(b);
 });
-function resetOutfitButtons(){
-  outfitRow.querySelectorAll('button').forEach(function(x){
-    x.classList.toggle('on',x===casualBtn);});
-}
 /* angel parts, put on / taken off here at the rack: halo, wings
    and cross hairpin, each on its own toggle. The state lives on
    the avatar itself, so it carries back into the shop and on to
@@ -7257,7 +7253,12 @@ function goHomeScene(){
     avatar.position.set(HX-0.85,0,HZ-0.45);
     avatarHeading=0;poseHeading=0;
     avatarLoc='home';setShopScene(false);
-    setOutfitMode(true);resetOutfitButtons();
+    /* coming home keeps whatever she is wearing: the tried-on
+       outfit (and its sleeve / shoe colours), every accessory
+       with its ribbon colours, and the angel parts all live on
+       the avatar itself, so nothing is reset here — they stay
+       on at home and on the next trip out until changed at the
+       rack or the mirror */
     document.getElementById('customChoices').hidden=false;
     customToggle.classList.add('on');
     customToggle.setAttribute('aria-expanded','true');
