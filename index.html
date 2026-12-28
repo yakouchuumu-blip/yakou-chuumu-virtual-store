@@ -664,6 +664,59 @@
     to{transform:translateY(-240px)}}
   #liftScene.up .liftDust::before,#liftScene.up .liftDust::after{
     animation-direction:reverse}
+  /* vertical glitch noise while the lift moves: scan bands and
+     torn slices stream past — upward as you sink, downward as
+     you rise — so the ride reads without any caption */
+  .liftGlitch{position:absolute;inset:0;z-index:2;overflow:hidden;
+    opacity:0;pointer-events:none;transition:opacity 1.2s ease .35s;
+    box-shadow:inset 0 0 18vmin rgba(0,0,0,.55)}
+  #liftScene.dark .liftGlitch{opacity:1}
+  #liftScene.lit .liftGlitch{opacity:0;transition:opacity .45s ease}
+  .liftGlitch::before,.liftGlitch::after{content:"";position:absolute;
+    left:0;right:0;top:-180px;bottom:-180px}
+  /* flowing scan bands over faint vertical columns */
+  .liftGlitch::before{
+    background-image:
+      repeating-linear-gradient(0deg,transparent 0 34px,
+        rgba(190,222,255,.06) 34px 36px,transparent 36px 62px,
+        rgba(190,222,255,.04) 62px 63px,transparent 63px 90px),
+      repeating-linear-gradient(90deg,rgba(120,220,255,.05) 0 2px,
+        transparent 2px 9px,rgba(255,110,140,.04) 9px 11px,
+        transparent 11px 23px);
+    animation:liftGlitchFlow 1.15s linear infinite,
+      liftGlitchFlicker 2.7s steps(1,end) infinite}
+  /* torn horizontal slices, jittering sideways in steps */
+  .liftGlitch::after{
+    background-image:
+      repeating-linear-gradient(0deg,transparent 0 26px,
+        rgba(215,238,255,.15) 26px 29px,transparent 29px 78px,
+        rgba(140,225,255,.11) 78px 80px,transparent 80px 121px,
+        rgba(255,130,155,.10) 121px 124px,transparent 124px 180px),
+      repeating-linear-gradient(0deg,transparent 0 44px,
+        rgba(200,230,255,.12) 44px 46px,transparent 46px 104px,
+        rgba(160,240,210,.09) 104px 107px,transparent 107px 180px);
+    background-repeat:repeat-y;
+    background-size:58% 180px,44% 180px;
+    background-position:10% 0,62% 90px;
+    animation:liftGlitchSlices .9s linear infinite,
+      liftGlitchJitter 1.9s steps(1,end) infinite}
+  @keyframes liftGlitchFlow{from{transform:translateY(0)}
+    to{transform:translateY(-180px)}}
+  @keyframes liftGlitchSlices{
+    from{background-position:10% 0,62% 90px}
+    to{background-position:10% -180px,62% -90px}}
+  @keyframes liftGlitchFlicker{
+    0%,100%{opacity:.82}9%{opacity:1}11%{opacity:.55}13%{opacity:.95}
+    47%{opacity:.7}49%{opacity:1}51%{opacity:.6}53%{opacity:.88}}
+  @keyframes liftGlitchJitter{
+    0%,100%{transform:translateX(0)}7%{transform:translateX(-7px)}
+    9%{transform:translateX(5px)}11%{transform:translateX(0)}
+    38%{transform:translateX(8px)}40%{transform:translateX(-4px)}
+    42%{transform:translateX(0)}73%{transform:translateX(-9px)}
+    75%{transform:translateX(3px)}77%{transform:translateX(0)}}
+  /* sinking: the noise streams up past you; rising: it falls */
+  #liftScene.up .liftGlitch::before,#liftScene.up .liftGlitch::after{
+    animation-direction:reverse}
   .liftCaption{position:absolute;left:0;right:0;z-index:3;margin:0;
     bottom:calc(38px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     text-align:center;font-size:13.5px;letter-spacing:.32em;padding-left:.32em;
@@ -675,7 +728,8 @@
     #liftScene.down{transition-duration:.2s}
     .liftDoor{transition-duration:.25s}
     .liftDust::before,.liftDust::after{animation:none}
-    .liftDust,.liftCaption,.liftGlow{transition-duration:.2s;transition-delay:0s}
+    .liftGlitch::before,.liftGlitch::after{animation:none}
+    .liftDust,.liftCaption,.liftGlow,.liftGlitch{transition-duration:.2s;transition-delay:0s}
     #phoneScene.sinking .psInner,#phoneScene.sinking .psStreet{transform:none}
   }
   /* ---------- 個展「息嘯」 venue (independent module) ---------- */
@@ -1042,11 +1096,12 @@
 <div id="ok-err"></div>
 
 </section>
-<section id="liftScene" aria-label="真っ暗な中を移動中" aria-hidden="true">
+<section id="liftScene" aria-label="エレベーターで移動中" aria-hidden="true">
   <div class="liftDoor left" aria-hidden="true"><span class="liftDoorWindow"></span></div>
   <div class="liftDoor right" aria-hidden="true"><span class="liftDoorWindow"></span></div>
   <div class="liftGlow" aria-hidden="true"></div>
   <div class="liftDust" aria-hidden="true"></div>
+  <div class="liftGlitch" aria-hidden="true"></div>
   <div class="liftSeam" aria-hidden="true"></div>
   <div class="liftIndicator" aria-hidden="true"><span class="liftLamp"></span><span id="liftFloor">B1</span></div>
   <p class="liftCaption" id="liftCaption" role="status" aria-live="polite"></p>
@@ -2206,7 +2261,7 @@ var gemMats=[],tableGlassMat=null;
 
 /* ---------- clothing racks: the nine outfits from the
    costume sheets, hanging in the shop (01-04 on the back rack,
-   05-09 on the east rack) and on the rack try-on screen.
+   05-09 on the west rack) and on the rack try-on screen.
    Each is a flat extruded silhouette with its signature details
    laid on the front, so it reads as that outfit at a glance. */
 var OUTFIT_IDS=['china','tight','gothic','angel','jersey','cat','grunge','military','lolita'];
@@ -2498,15 +2553,18 @@ function rack(x,z,ry,len,ids,facing){
   });
   return g;
 }
+/* the racks wrap the NW corner (swapped with the bookshelf,
+   which now wraps the NE corner). The back rack is a touch
+   shorter and nudged west so it clears most of the window. */
 var rackGroups=[
-  rack(3.35,-3.15,0,2.6,OUTFIT_IDS.slice(0,4),0),
-  rack(4.5,-1.35,Math.PI/2,2.9,OUTFIT_IDS.slice(4),Math.PI)
+  rack(-3.58,-3.15,0,2.3,OUTFIT_IDS.slice(0,4),0),
+  rack(-4.5,-1.35,Math.PI/2,2.9,OUTFIT_IDS.slice(4),0)
 ];
-/* no west-wall rack: that wall holds the bookshelf */
 
-/* ---------- bookshelf in the NW corner (where the fitting room
-   used to be). Tapping it opens BOOKSHELF_URL — set that one
-   constant when the link is decided. ---------- */
+/* ---------- bookshelf in the NE corner (swapped with the
+   clothing racks, which now wrap the NW corner). Tapping it
+   opens BOOKSHELF_URL — set that one constant when the link
+   is decided. ---------- */
 var BOOKSHELF_URL='';
 var bookshelfGroup=new THREE.Group();scene.add(bookshelfGroup);
 (function(){
@@ -2570,18 +2628,18 @@ var bookshelfGroup=new THREE.Group();scene.add(bookshelfGroup);
     box(width-0.08,0.045,D-0.04,shelfWood,0,2.48,0.01,g);
     return g;
   }
-  /* L shape wrapping the corner: west wall + back wall */
-  bookcase(-4.78,-2.45,Math.PI/2,2.1);
-  bookcase(-3.72,-3.53,0,1.85);
+  /* L shape wrapping the corner: east wall + back wall */
+  bookcase(4.78,-2.45,-Math.PI/2,2.1);
+  bookcase(3.72,-3.53,0,1.85);
   /* a small rug and a reading stool in front */
   var rug=new THREE.Mesh(new THREE.CircleGeometry(0.78,32),mat(0x8d9bb5,1));
-  rug.rotation.x=-Math.PI/2;rug.position.set(-3.85,0.012,-2.35);
+  rug.rotation.x=-Math.PI/2;rug.position.set(3.85,0.012,-2.35);
   rug.receiveShadow=true;scene.add(rug);
-  cyl(0.24,0.24,0.07,mat(0xd9b8c0,0.95),-3.85,0.46,-2.35,scene,24);
-  cyl(0.03,0.05,0.44,brassDark,-3.85,0.22,-2.35,scene);
+  cyl(0.24,0.24,0.07,mat(0xd9b8c0,0.95),3.85,0.46,-2.35,scene,24);
+  cyl(0.03,0.05,0.44,brassDark,3.85,0.22,-2.35,scene);
   /* an open book left on the stool */
   var openBook=new THREE.Group();
-  openBook.position.set(-3.85,0.51,-2.35);openBook.rotation.y=0.5;scene.add(openBook);
+  openBook.position.set(3.85,0.51,-2.35);openBook.rotation.y=-0.5;scene.add(openBook);
   [-1,1].forEach(function(s){
     var page=box(0.17,0.012,0.24,mat(0xf7f1e2,0.95),s*0.082,0.012,0,openBook);
     page.rotation.z=s*-0.14;
@@ -2590,7 +2648,7 @@ var bookshelfGroup=new THREE.Group();scene.add(bookshelfGroup);
 })();
 
 /* ---------- skeleton specimen + sewing table ----------
-   Along the west wall south of the bookshelf (NW) stands an
+   Along the west wall south of the clothing racks (NW) stands an
    anatomical skeleton on its stand (tap it and it recommends a
    piece from the catalogue); an antique treadle sewing machine
    sits against the low south wall. Neither blocks the avatar's
@@ -6153,8 +6211,8 @@ var VIEWS={
   door:{t:[4.3,1.25,2.05],az:-1.15,pol:1.28,dist:4.6},
   window:{t:[-2.15,1.4,-3.3],az:0.3,pol:1.18,dist:4.9},
   table:{t:[0.35,0.85,0.45],az:0.65,pol:0.95,dist:5.0},
-  rack:{t:[3.9,1.05,-2.2],az:-0.5,pol:1.15,dist:6.2},
-  fitting:{t:[-3.95,1.0,-1.85],az:0.78,pol:1.08,dist:5.8},
+  rack:{t:[-3.9,1.05,-2.2],az:0.5,pol:1.15,dist:6.2},
+  fitting:{t:[3.95,1.0,-1.85],az:-0.78,pol:1.08,dist:5.8},
   mirror:{t:[0.85,1.45,-3.55],az:0.12,pol:1.32,dist:4.6}
 };
 function goView(name){
@@ -6424,12 +6482,12 @@ function tapAt(cx,cy){
     if(Math.abs(sx-0.35)<1.55&&Math.abs(sz-0.45)<0.85){
       openDressScreen('mirror');return;
     }
-    if((sx>3.55&&sz>-2.1&&sz<0.3)||(sz<-2.05&&sx>2.0)){
+    if((sx<-3.55&&sz>-2.1&&sz<0.3)||(sz<-2.05&&sx<-2.3)){
       openDressScreen('rack');return;
     }
     if(sz<-2.05&&sx>-0.1&&sx<1.9)return;
     /* the bookshelf corner: link, not a walk */
-    if(sx<-3.55&&sz<-1.25){openBookshelfLink();return;}
+    if(sx>3.55&&sz<-1.25){openBookshelfLink();return;}
     if(Math.hypot(sx-avatar.position.x,sz-avatar.position.z)>0.3){
       /* follow from the south, high over the low front wall: the
          entry overview's own angle, followed to the door corner,
@@ -6438,8 +6496,8 @@ function tapAt(cx,cy){
       var shopDest=threeStepTarget(sx,sz,1.6);
       queuePath([{x:shopDest.x,z:shopDest.z,speed:1.6,maxTravel:shopDest.maxTravel,
         free:{bounds:[-4.45,4.45,-2.55,2.55],
-          obstacles:[[-0.7,0.1,1.0],[1.05,0.1,1.0],[-3.1,3.0,0.62],[-2.0,3.0,0.62],[-4.55,-2.45,0.72],[-3.72,-3.4,0.68],[-3.85,-2.35,0.4],
-            [4.5,-0.9,0.8],[2.6,-2.75,0.9],[1.8,2.75,0.9],[-4.5,2.3,0.6],[3.05,3.08,0.68],[4.1,3.08,0.68],
+          obstacles:[[-0.7,0.1,1.0],[1.05,0.1,1.0],[-3.1,3.0,0.62],[-2.0,3.0,0.62],[4.55,-2.45,0.72],[3.72,-3.4,0.68],[3.85,-2.35,0.4],
+            [-4.5,-0.9,0.8],[-3.58,-3.0,0.85],[1.8,2.75,0.9],[-4.5,2.3,0.6],[3.05,3.08,0.68],[4.1,3.08,0.68],
             [-4.52,0.55,0.48],[-0.8,3.16,0.78]]},
         status:'店内を3歩てくてく……ガラステーブルやラックをタップすると試着できるよ。'}],
         arriveAt('shop',null,null,avatarHeading));
@@ -7753,7 +7811,7 @@ var poseReturnT=0,poseReturnHeading=null;
 function spinAvatar(endHeading){
   /* on a try-on screen the avatar always settles facing us */
   poseReturnHeading=dressScreen?0:
-    avatarLoc==='rack'?Math.PI/2:avatarLoc==='mirror'?Math.PI:null;
+    avatarLoc==='rack'?-Math.PI/2:avatarLoc==='mirror'?Math.PI:null;
   poseReturnT=0;
   if(reducedMotion){avatarHeading=endHeading;poseHeading=endHeading;poseReturnT=2.2;return;}
   spinFrom=avatarHeading;
@@ -7802,11 +7860,11 @@ function doorApproachPoints(){
   ];
 }
 function toRackPoints(){
-  if(avatarLoc==='mirror')return [{x:2.2,z:-2.1},{x:3.55,z:-1.65},{x:3.78,z:-1.35}];
-  return [{x:3.65,z:1.1},{x:3.7,z:-0.55},{x:3.78,z:-1.35}];
+  if(avatarLoc==='mirror')return [{x:-2.2,z:-2.1},{x:-3.55,z:-1.65},{x:-3.78,z:-1.35}];
+  return [{x:-3.65,z:1.1},{x:-3.7,z:-0.55},{x:-3.78,z:-1.35}];
 }
 function toMirrorPoints(){
-  if(avatarLoc==='rack')return [{x:3.05,z:-2.0},{x:1.85,z:-2.35},{x:0.85,z:-2.72}];
+  if(avatarLoc==='rack')return [{x:-3.05,z:-2.0},{x:-1.85,z:-2.35},{x:0.85,z:-2.72}];
   return [{x:3.6,z:0.85},{x:2.65,z:-1.25},{x:1.65,z:-2.3},{x:0.85,z:-2.72}];
 }
 function arriveAt(loc,status,cam,heading){
@@ -8239,9 +8297,9 @@ function goDestination(dest){
         ?'ラックの前に着いたよ。気になる服を選んで試着してね。'
         :'大きな鏡の前だよ。アクセサリーを選んで付けてみてね。';
       ip[ip.length-1].cam=dest==='rack'
-        ?camFollow(-0.85,1.12,4.7):camFollow(0.28,1.14,4.5);
+        ?camFollow(0.85,1.12,4.7):camFollow(0.28,1.14,4.5);
       queuePath(ip,arriveAt(dest,null,null,
-        dest==='rack'?Math.PI/2:Math.PI));
+        dest==='rack'?-Math.PI/2:Math.PI));
     };
     if(avatarLoc==='street'){
       /* walk to the door, switch into the interior scene, then
@@ -8254,7 +8312,7 @@ function goDestination(dest){
   }else if(dest==='outside'){
     if(avatarLoc==='street'){goHomeScene();return;}
     else if(avatarLoc==='shop'||avatarLoc==='rack'||avatarLoc==='mirror'){
-      if(avatarLoc==='rack')pts=[{x:3.65,z:0.4},{x:4.25,z:2.1}];
+      if(avatarLoc==='rack')pts=[{x:-3.65,z:0.4},{x:-0.5,z:1.75},{x:4.25,z:2.1}];
       else if(avatarLoc==='mirror')pts=[{x:2.4,z:-1.6},{x:3.7,z:0.6},{x:4.25,z:2.1}];
       else pts=[{x:4.25,z:2.1}];
       pts[pts.length-1].status='ドアの前だよ。開けるね。';
@@ -11093,11 +11151,11 @@ function phoneCallSuccess(){
     if(phoneState!=='done'||avatarLoc!=='phone')return;
     phoneSceneEl.classList.add('sinking');
     liftFloorEl.textContent='B1';
-    liftCaptionEl.textContent='……真っ暗な中を、ゆっくり降りていく……';
+    liftCaptionEl.textContent='';
     liftShow('active down');
     liftSceneEl.classList.add('shown','dark');
     playSinkSound(ride/1000,false);
-    setStatus('真っ暗な中を、ゆっくり降りていくよ……');
+    setStatus('……');
   },breath);
   phoneLater(arriveGallery,breath+ride);
 }
@@ -11215,6 +11273,8 @@ function failAscendToStreet(){
   resetPhoneCall();
   avatarLoc='gallery';avatarBusy=false;spinT=0;galleryBusy=true;
   liftFloorEl.textContent='1F';
+  liftSceneEl.classList.remove('down');
+  liftSceneEl.classList.add('up');
   liftCaptionEl.textContent='……あれ、ドアが開かない。地上へ戻るね……';
   setStatus('……ドアが開かなかったみたい。地上へ戻るね。');
   updateNav();
@@ -11243,9 +11303,9 @@ function ascendFromGallery(dest){
   if(avatarLoc!=='gallery'||galleryBusy)return;
   galleryBusy=true;
   clearGalleryTimers();stopPhoneSpeech();
-  setStatus('ドアが閉まって、真っ暗な中を上がっていくよ……');
+  setStatus('……');
   liftFloorEl.textContent='1F';
-  liftCaptionEl.textContent='……真っ暗な中を、ゆっくり上がっていく……';
+  liftCaptionEl.textContent='';
   liftShow('active up open shown');
   var closeMs=reducedMotion?250:1400,ride=reducedMotion?500:3000,
       seam=reducedMotion?120:600,openMs=reducedMotion?300:1550;
@@ -12026,7 +12086,7 @@ if(location.hash==='#phone'||location.hash==='#descend'){
     setPhoneAnnounce(PHONE_GUIDE.success);
     setPhoneHint('電話機は地上に残るよ。自分だけ、真っ暗な中へ降りていく……');
     liftFloorEl.textContent='B1';
-    liftCaptionEl.textContent='……真っ暗な中を、ゆっくり降りていく……';
+    liftCaptionEl.textContent='';
     liftShow('active down shown dark');
   }
 }
