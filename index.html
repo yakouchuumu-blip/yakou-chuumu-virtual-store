@@ -2537,6 +2537,10 @@ scene.add(logoGroup);
 var seedN=7;
 function rnd(){seedN=(seedN*16807)%2147483647;return (seedN-1)/2147483646;}
 var streetLampLight=null,streetLampGlowMat=null,homeLampLight=null;
+/* the phone box on the vacant lot: its fluorescent glow is
+   breathed / dipped gently in animate() */
+var phoneBoxLight=null,phoneGlowMat=null,phonePoolMat=null,
+    phoneTubeMat=null,phoneGlassMat=null;
 (function(){
   /* far ground so no void shows */
   var ground=new THREE.Mesh(new THREE.PlaneGeometry(70,56),mat(0x23242c,1));
@@ -2682,6 +2686,171 @@ var streetLampLight=null,streetLampGlowMat=null,homeLampLight=null;
     stone.position.set(st[0],-0.245,st[1]);stone.rotation.y=rnd()*3;
     stone.receiveShadow=true;scene.add(stone);
   });
+  /* ---------- phone box on the vacant lot ----------
+     A glass booth standing alone on the open ground across from
+     the cafe / aquarium stretch, its door facing the road (-x).
+     Inside, a green public phone under a fluorescent tube: the
+     pale cyan-white light spills out through the glass and
+     hangs around the booth in a soft, suspicious haze, so it
+     floats up out of the dim street. The walking bounds stop
+     at x=10.55, a full step short of its door, so the avatar
+     never bumps into it. */
+  (function(){
+    var g=new THREE.Group();g.position.set(11.55,-0.285,12.6);scene.add(g);
+    var frameMat=mat(0x23262b,0.45,0.6),
+        concreteMat=mat(0x6a6c66,0.95),
+        phoneGreen=new THREE.MeshStandardMaterial({color:0x149a44,
+          roughness:0.35,emissive:0x0a381c,emissiveIntensity:0.15}),
+        phoneGreenDark=new THREE.MeshStandardMaterial({color:0x0f7a36,
+          roughness:0.45,emissive:0x083018,emissiveIntensity:0.15});
+    phoneGlassMat=new THREE.MeshPhysicalMaterial({color:0xc4e6da,
+      transparent:true,opacity:0.13,roughness:0.08,metalness:0,
+      emissive:0x9fd8c4,emissiveIntensity:0.22,
+      side:THREE.DoubleSide,depthWrite:false});
+    /* plinth + floor */
+    box(1.22,0.09,1.22,concreteMat,0,0.045,0,g);
+    box(0.98,0.05,0.98,mat(0x8a8c84,0.9),0,0.11,0,g);
+    /* corner posts + roof */
+    [[-0.5,-0.5],[-0.5,0.5],[0.5,-0.5],[0.5,0.5]].forEach(function(p){
+      box(0.075,2.32,0.075,frameMat,p[0],1.25,p[1],g);
+    });
+    box(1.2,0.1,1.2,frameMat,0,2.46,0,g);
+    box(1.02,0.07,1.02,mat(0x2e3238,0.6,0.4),0,2.54,0,g);
+    box(1.08,0.06,1.08,frameMat,0,2.38,0,g);
+    /* back wall: dark outside, pale sage lining inside to catch
+       the fluorescent light */
+    box(0.05,2.3,1.02,frameMat,0.51,1.26,0,g);
+    box(0.02,2.14,0.92,new THREE.MeshStandardMaterial({color:0x5f7a68,
+      roughness:0.9,emissive:0x1e2b22,emissiveIntensity:0.35}),0.47,1.24,0,g);
+    /* ceiling + fluorescent tube */
+    box(0.98,0.04,0.98,mat(0xb9beb2,0.9),0,2.34,0,g);
+    box(0.34,0.045,0.62,mat(0xd8dcd2,0.6),-0.05,2.3,0,g);
+    phoneTubeMat=new THREE.MeshStandardMaterial({color:0xf4fff8,
+      emissive:0xe4fff0,emissiveIntensity:2.4,roughness:0.3});
+    var tubeMesh=cyl(0.028,0.028,0.52,phoneTubeMat,-0.05,2.26,0,g,12);
+    tubeMesh.rotation.x=Math.PI/2;
+    /* front door: full-height glass facing the road, slim rails,
+       a vertical pull handle */
+    var doorGlass=box(0.02,2.02,0.88,phoneGlassMat,-0.5,1.28,0,g);
+    doorGlass.castShadow=false;doorGlass.renderOrder=6;
+    box(0.05,0.07,0.96,frameMat,-0.5,2.32,0,g);
+    box(0.05,0.09,0.96,frameMat,-0.5,0.2,0,g);
+    box(0.04,0.045,0.9,frameMat,-0.5,0.98,0,g);
+    cyl(0.016,0.016,0.52,silverDark,-0.56,1.12,0.36,g,10);
+    /* sides: glass above, louvered panel below (as in the photo) */
+    [-1,1].forEach(function(sd){
+      var sg=box(0.88,1.12,0.02,phoneGlassMat,0,1.76,sd*0.5,g);
+      sg.castShadow=false;sg.renderOrder=6;
+      box(0.96,0.06,0.05,frameMat,0,2.32,sd*0.5,g);
+      box(0.96,0.06,0.05,frameMat,0,1.18,sd*0.5,g);
+      box(0.9,0.98,0.04,mat(0x1d2025,0.7,0.4),0,0.66,sd*0.5,g);
+      for(var li=0;li<8;li++){
+        var slat=box(0.84,0.04,0.018,mat(0x3a3f46,0.55,0.5),
+          0,0.28+li*0.105,sd*0.535,g);
+        slat.rotation.x=sd*0.55;
+      }
+    });
+    /* the green sign: white handset on green, on the door glass
+       and on both side panes so it reads from down the street */
+    function phoneSignTex(){
+      return canvasTex(256,256,function(c){
+        c.fillStyle='#f2f4ee';c.fillRect(0,0,256,256);
+        c.fillStyle='#0a9b4d';c.fillRect(16,16,224,224);
+        /* handset: a crescent handle with flared ear / mouth
+           pieces, wider than the handle so it reads at a glance */
+        c.save();c.translate(128,128);c.rotate(-0.12);c.translate(-128,-128);
+        c.strokeStyle='#ffffff';c.lineCap='round';
+        c.lineWidth=27;c.beginPath();
+        c.arc(110,146,68,-2.18,0.52,false);c.stroke();
+        c.fillStyle='#ffffff';
+        [[62,88,-0.62],[172,188,-0.98]].forEach(function(p){
+          c.save();c.translate(p[0],p[1]);c.rotate(p[2]);
+          c.beginPath();
+          if(c.roundRect)c.roundRect(-27,-46,54,92,16);else c.rect(-27,-46,54,92);
+          c.fill();c.restore();
+        });
+        c.restore();
+      });
+    }
+    function phoneSign(size,x,y,z,ry,flip){
+      var tex=phoneSignTex();
+      if(flip){tex.wrapS=THREE.RepeatWrapping;tex.repeat.x=-1;}
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),
+        new THREE.MeshStandardMaterial({map:tex,roughness:0.5,
+          emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.5}));
+      m.position.set(x,y,z);m.rotation.y=ry;g.add(m);return m;
+    }
+    phoneSign(0.48,-0.525,1.98,0,-Math.PI/2,true);
+    phoneSign(0.4,0,1.96,0.525,0,false);
+    phoneSign(0.4,0,1.96,-0.525,Math.PI,false);
+    /* paper notices taped inside the door glass, a little crooked */
+    function noticeTex(title){
+      var tex=canvasTex(128,160,function(c,w,h){
+        c.fillStyle='#eef0e6';c.fillRect(0,0,w,h);
+        c.fillStyle='#33403a';c.textAlign='center';
+        c.font='700 24px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+        c.fillText(title,w/2,38);
+        c.fillStyle='rgba(60,72,66,.75)';
+        for(var i=0;i<6;i++)c.fillRect(16,58+i*16,w-32-(i%3)*18,5);
+      });
+      tex.wrapS=THREE.RepeatWrapping;tex.repeat.x=-1;return tex;
+    }
+    [[-0.32,1.5,0.22,0.28,-0.08,'おねがい'],
+     [0.34,1.62,0.17,0.21,0.1,'おしらせ']].forEach(function(n){
+      var tex=noticeTex(n[5]);
+      var paper=new THREE.Mesh(new THREE.PlaneGeometry(n[2],n[3]),
+        new THREE.MeshStandardMaterial({map:tex,roughness:0.9,
+          emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.32,
+          side:THREE.DoubleSide}));
+      paper.position.set(-0.47,n[1],n[0]);
+      paper.rotation.set(0,-Math.PI/2,n[4]);g.add(paper);
+    });
+    /* concrete pedestal + the green public phone, its slanted
+       face turned toward the door so it shows through the glass */
+    box(0.44,1.0,0.52,concreteMat,0.28,0.62,0,g);
+    box(0.38,0.66,0.5,phoneGreen,0.26,1.44,0,g);
+    var panel=box(0.045,0.58,0.42,phoneGreenDark,0.08,1.48,0,g);
+    panel.rotation.z=-0.32;
+    var display=box(0.016,0.09,0.2,new THREE.MeshStandardMaterial({
+      color:0xffa03c,emissive:0xff8a2a,emissiveIntensity:1.1,roughness:0.4}),
+      -0.03,0.17,0,panel);
+    display.castShadow=false;
+    for(var by=0;by<3;by++)for(var bz=0;bz<3;bz++)
+      box(0.016,0.05,0.065,mat(0x2c3430,0.5),
+        -0.03,0.02-by*0.1,-0.1+bz*0.1,panel);
+    box(0.016,0.05,0.16,silverDark,-0.03,-0.22,0,panel);
+    /* handset on its cradle at the side, cord looping down */
+    cyl(0.034,0.034,0.34,phoneGreenDark,0.2,1.46,-0.31,g,12);
+    box(0.1,0.11,0.09,phoneGreenDark,0.2,1.64,-0.31,g);
+    box(0.1,0.11,0.09,phoneGreenDark,0.2,1.28,-0.31,g);
+    tube([[0.2,1.24,-0.31],[0.06,0.98,-0.35],[0.14,0.76,-0.26],[0.3,0.98,-0.2]],
+      0.012,mat(0x14532a,0.8),g);
+    /* the glow itself: a point light inside the booth, a soft
+       additive halo hanging around it, and a pool of pale light
+       spilling out of the door onto the lot and the road edge */
+    phoneBoxLight=new THREE.PointLight(0xd6f2e2,7.5,8.5,1.9);
+    phoneBoxLight.position.set(0.12,2.14,0);g.add(phoneBoxLight);
+    var glowTex=canvasTex(256,256,function(c){
+      var gr=c.createRadialGradient(128,128,8,128,128,128);
+      gr.addColorStop(0,'rgba(230,255,244,0.9)');
+      gr.addColorStop(0.35,'rgba(190,240,220,0.42)');
+      gr.addColorStop(0.7,'rgba(150,220,200,0.14)');
+      gr.addColorStop(1,'rgba(140,210,195,0)');
+      c.fillStyle=gr;c.fillRect(0,0,256,256);
+    });
+    phoneGlowMat=new THREE.SpriteMaterial({map:glowTex,color:0xc8ecdc,
+      transparent:true,opacity:0.32,depthWrite:false,
+      blending:THREE.AdditiveBlending});
+    var halo=new THREE.Sprite(phoneGlowMat);
+    halo.scale.set(4.3,3.6,1);halo.position.set(-0.1,1.35,0);
+    halo.renderOrder=8;g.add(halo);
+    phonePoolMat=new THREE.MeshBasicMaterial({map:glowTex,color:0x9fe0c8,
+      transparent:true,opacity:0.16,depthWrite:false,
+      blending:THREE.AdditiveBlending});
+    var pool=new THREE.Mesh(new THREE.CircleGeometry(1.95,32),phonePoolMat);
+    pool.rotation.x=-Math.PI/2;pool.position.set(-0.5,0.06,0);
+    pool.scale.set(1.35,0.95,1);pool.renderOrder=3;g.add(pool);
+  })();
   /* moon + early stars */
   var moonTex=canvasTex(128,128,function(g){
     g.clearRect(0,0,128,128);
@@ -5540,7 +5709,7 @@ function tapAt(cx,cy){
         queuePath([{x:streetDest.x,z:streetDest.z,speed:1.85,maxTravel:streetDest.maxTravel,
           free:{bounds:[5.95,10.55,-2.3,21.9],obstacles:[[6.35,-2.75,0.4],[9.1,5.7,0.4],
             [6.25,11.7,0.55],[6.05,17.2,0.5],[5.8,-2.8,0.6],[6.15,18.2,0.75],
-            [6.3,12.5,0.35],[10.7,15.6,0.35]]},
+            [6.3,12.5,0.35],[10.7,15.6,0.35],[11.55,12.6,0.9]]},
           status:'てくてく3歩……もう一度タップすると、さらに3歩進むよ。'}],
           arriveAt('street',null,null,avatarHeading));
       }
@@ -7789,6 +7958,23 @@ function animate(){
     if(Math.sin(elapsed*0.9)>0.985)flick*=0.55;
     streetLampLight.intensity=streetLampBase*flick;
     if(streetLampGlowMat)streetLampGlowMat.emissiveIntensity=2.2*flick*(streetLampBase>4?1:0.25);
+  }
+  /* the phone box fluorescent: a slow, uneasy breathing, with
+     one brief dip every so often — never a hard flicker. It
+     all but vanishes by day and floats up out of the street
+     at night. */
+  if(phoneBoxLight){
+    var pk=reducedMotion?1
+      :0.94+0.06*Math.sin(elapsed*1.7)+0.03*Math.sin(elapsed*6.3);
+    if(!reducedMotion)
+      pk-=Math.pow(Math.max(0,Math.sin(elapsed*0.33+1.9)),48)*0.38;
+    var pDay=curTimeName==='day',pNight=curTimeName==='night';
+    phoneBoxLight.intensity=(pDay?2.2:pNight?8.5:5.5)*pk;
+    var pGlow=pDay?0.14:pNight?0.68:0.55;
+    if(phoneGlowMat)phoneGlowMat.opacity=pGlow*pk;
+    if(phonePoolMat)phonePoolMat.opacity=pGlow*1.15*pk;
+    if(phoneTubeMat)phoneTubeMat.emissiveIntensity=2.4*pk*(pDay?0.55:1);
+    if(phoneGlassMat)phoneGlassMat.emissiveIntensity=0.22*pk*(pDay?0.4:1);
   }
   /* door swing */
   doorAngle+=(doorGoal-doorAngle)*Math.min(1,dt*4.2);
