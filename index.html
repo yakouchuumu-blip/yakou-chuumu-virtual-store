@@ -6662,9 +6662,13 @@ function meowCat(){
    and nothing in the scene changes touches it, so it keeps playing
    from home to the street to the shop and the try-on screens.
    Started only from a tap (the record player or 音楽ON/OFF), never
-   on load, and kept quieter than the door/cat/tub sound effects. */
+   on load, and kept quieter than the door/cat/tub sound effects.
+   Everything BGM (dry bus, reverb and echo tails alike) passes
+   through one master gain, so the phone-box announcement can duck
+   the whole BGM far down while it speaks and let it swell back
+   afterwards (see duckBgmForAnnouncement). */
 var bgmOn=false,bgmSession=null,bgmTimer=null,bgmStep=0,bgmNextBar=0;
-var bgmVerbIn=null,bgmEchoIn=null;
+var bgmVerbIn=null,bgmEchoIn=null,bgmMaster=null,bgmDucked=false;
 var musicBtn=document.getElementById('musicBtn');
 var BGM_CHORDS=[[57,60,64,71],[53,57,60,64],[50,53,57,64],[48,52,55,59]];
 var BGM_MELODY=[[3,-1,2,-1,4,-1,3,2],[3,-1,-1,4,-1,2,-1,-1],
@@ -6675,6 +6679,11 @@ function bgmEnsure(){
   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==='suspended')audioCtx.resume();
   if(bgmVerbIn)return;
+  /* the one master gain every BGM path runs through, so ducking
+     for the phone announcement also hushes the reverb/echo tails
+     already ringing, not just the dry signal */
+  bgmMaster=audioCtx.createGain();bgmMaster.gain.value=1;
+  bgmMaster.connect(audioCtx.destination);
   /* generated impulse reverb: stereo noise with a long soft tail */
   var len=Math.floor(audioCtx.sampleRate*3.4);
   var buf=audioCtx.createBuffer(2,len,audioCtx.sampleRate);
@@ -6685,7 +6694,7 @@ function bgmEnsure(){
   }
   var verb=audioCtx.createConvolver();verb.buffer=buf;
   var verbOut=audioCtx.createGain();verbOut.gain.value=0.5;
-  verb.connect(verbOut);verbOut.connect(audioCtx.destination);
+  verb.connect(verbOut);verbOut.connect(bgmMaster);
   bgmVerbIn=verb;
   /* a soft dotted echo, darkening as it repeats */
   var echo=audioCtx.createDelay(1);echo.delayTime.value=0.42;
@@ -6694,7 +6703,7 @@ function bgmEnsure(){
   var fb=audioCtx.createGain();fb.gain.value=0.34;
   var echoOut=audioCtx.createGain();echoOut.gain.value=0.32;
   echo.connect(damp);damp.connect(fb);fb.connect(echo);
-  damp.connect(echoOut);echoOut.connect(audioCtx.destination);
+  damp.connect(echoOut);echoOut.connect(bgmMaster);
   bgmEchoIn=echo;
 }
 function bgmBar(bus,step,t){
@@ -6771,7 +6780,7 @@ function setMusic(on){
       /* one session bus per start: stopping fades and disconnects
          that bus, so a quick restart can never double-play */
       var bus=audioCtx.createGain();bus.gain.value=0;
-      bus.connect(audioCtx.destination);
+      bus.connect(bgmMaster);
       var verbSend=audioCtx.createGain();verbSend.gain.value=0.55;
       bus.connect(verbSend);verbSend.connect(bgmVerbIn);
       var echoSend=audioCtx.createGain();echoSend.gain.value=0.3;
@@ -6819,6 +6828,42 @@ function setMusic(on){
     }
   }
   bgmReflect();
+}
+/* Ducking for the phone-box announcement: while the spoken
+   guidance plays, the whole BGM drops to a faint murmur so the
+   voice stays clearly audible even with the music ON, then it
+   swells slowly back once the announcement ends — including
+   when the announcement is cut off mid-sentence on the way
+   downstairs. With the BGM OFF this does nothing at all: the
+   music is never started or touched. Restoring only ever undoes
+   a duck this code made, so the master can never be left low
+   for the next time the music starts. */
+function rampBgmMaster(target,tau){
+  if(!bgmMaster||!audioCtx)return;
+  var t=audioCtx.currentTime,g=bgmMaster.gain;
+  try{
+    if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);
+    else{g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);}
+    g.setTargetAtTime(target,t,tau);
+  }catch(e){}
+}
+var bgmRestoreTimer=null;
+function duckBgmForAnnouncement(){
+  if(!bgmOn||!bgmSession||!bgmMaster)return;
+  /* a following announcement cancels the pending swell-back, so
+     back-to-back lines never let the BGM surge between them */
+  if(bgmRestoreTimer){clearTimeout(bgmRestoreTimer);bgmRestoreTimer=null;}
+  bgmDucked=true;
+  rampBgmMaster(0.08,0.06);   /* down fast, before the voice settles */
+}
+function restoreBgmAfterAnnouncement(){
+  if(!bgmDucked||bgmRestoreTimer)return;
+  /* a short breath before swelling back, in case the next
+     announcement is about to start */
+  bgmRestoreTimer=setTimeout(function(){
+    bgmRestoreTimer=null;bgmDucked=false;
+    rampBgmMaster(1,0.5);     /* back up slowly, over ~1.5s */
+  },400);
 }
 function toggleMusic(announce,fromPlayer){
   setMusic(!bgmOn);
@@ -8462,21 +8507,48 @@ function playDoorSound(){
     phoneTone(1180,0.12,'triangle',0.012,dur-0.05,2400);
   }catch(e){}
 }
-/* --- spoken announcement (the text is always shown as well) --- */
+/* --- spoken announcement (the text is always shown as well) ---
+   Every line read aloud in the phone scene goes through here,
+   so every one of them ducks the BGM while it speaks (see
+   duckBgmForAnnouncement) and lets it swell back when it ends.
+   The sequence number makes a stale end/error event from an
+   earlier, cancelled utterance harmless, and the fallback timer
+   restores the BGM even on browsers that never fire end/error —
+   the announcement being cut off mid-sentence (the sink
+   downstairs, hanging up, leaving the booth) restores it too,
+   via stopPhoneSpeech. */
+var phoneSpeechSeq=0,phoneSpeechTimer=null;
+function finishPhoneSpeech(seq){
+  if(seq!==phoneSpeechSeq)return;
+  if(phoneSpeechTimer){clearTimeout(phoneSpeechTimer);phoneSpeechTimer=null;}
+  restoreBgmAfterAnnouncement();
+}
 function speakPhone(text){
   try{
     if(!('speechSynthesis' in window))return;
+    var seq=++phoneSpeechSeq;
+    if(phoneSpeechTimer){clearTimeout(phoneSpeechTimer);phoneSpeechTimer=null;}
+    duckBgmForAnnouncement();
     window.speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);
     u.lang='ja-JP';u.rate=0.96;u.pitch=1.02;u.volume=1;
     var voices=window.speechSynthesis.getVoices()||[];
     for(var i=0;i<voices.length;i++)
       if(voices[i].lang&&voices[i].lang.indexOf('ja')===0){u.voice=voices[i];break;}
+    u.onend=function(){finishPhoneSpeech(seq);};
+    u.onerror=function(){finishPhoneSpeech(seq);};
     window.speechSynthesis.speak(u);
-  }catch(e){}
+    /* generous estimate of the speaking time, only a safety net
+       for when neither end nor error ever arrives */
+    phoneSpeechTimer=setTimeout(function(){finishPhoneSpeech(seq);},
+      1200+text.length*160);
+  }catch(e){restoreBgmAfterAnnouncement();}
 }
 function stopPhoneSpeech(){
+  phoneSpeechSeq++;
+  if(phoneSpeechTimer){clearTimeout(phoneSpeechTimer);phoneSpeechTimer=null;}
   try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
+  restoreBgmAfterAnnouncement();
 }
 /* --- call state --- */
 function resetPhoneCall(){
