@@ -4168,13 +4168,18 @@ avatar.add(avatarBody);scene.add(avatar);
     s.rotation.z=rz||0;s.rotation.x=rx||0;
     return s;
   }
-  /* long: one smooth back panel flowing from the cap */
+  /* long: waist-length — one smooth back panel flowing from
+     the cap, its full mass reaching the waist (y≈0.67, the
+     tee hem / waistband line) and tapering to a soft point
+     below it, with side strands falling past the shared
+     cheek locks to the same waist line (tips y≈0.62) so the
+     length reads from the front as well as the back */
   (function(){
     var g=new THREE.Group();avatarBody.add(g);hairGroups.long=g;
     capAndFringe(g,1.615);
-    strand(g,0,1.02,-0.155,0.92,0.235,0);
-    strand(g,-0.24,1.13,0.04,0.64,0.072,0.05);
-    strand(g,0.24,1.13,0.04,0.64,0.072,-0.05);
+    strand(g,0,0.98,-0.155,1.04,0.24,0);
+    strand(g,-0.24,1.08,0.04,0.92,0.072,0.05);
+    strand(g,0.24,1.08,0.04,0.92,0.072,-0.05);
   })();
   /* bob: the shared shell plus one smooth back panel ending
      around the chin — no second shell over the crown */
@@ -5298,7 +5303,7 @@ filmWarm.position.set(2.5,2.35,-1.1);filmWarm.visible=false;scene.add(filmWarm);
 /* ---------- camera control ---------- */
 var target=new THREE.Vector3(HX-0.25,0.95,HZ-0.2);
 var sph={az:0.28,pol:1.1,dist:5.8};
-var camGoal=null,followCam=null;
+var camGoal=null,followCam=null,shopOrbit=null;
 function applyCam(){
   camera.position.set(
     target.x+sph.dist*Math.sin(sph.pol)*Math.sin(sph.az),
@@ -5319,7 +5324,7 @@ var VIEWS={
 };
 function goView(name){
   var v=VIEWS[name];if(!v)return;
-  followCam=null;
+  followCam=null;finishShopOrbit(false);
   camGoal={t:new THREE.Vector3(v.t[0],v.t[1],v.t[2]),az:v.az,pol:v.pol,dist:v.dist,k:0,
     t0:target.clone(),az0:sph.az,pol0:sph.pol,dist0:sph.dist};
   document.querySelectorAll('[data-view]').forEach(function(b){
@@ -5329,6 +5334,49 @@ function goView(name){
 document.querySelectorAll('[data-view]').forEach(function(el){
   el.addEventListener('click',function(){goView(el.dataset.view);});
 });
+
+/* ---------- shop-entry camera orbit ----------
+   Every time she steps into 夜光昼夢, the camera makes one
+   full turn around the interior before handing control back:
+   starting from the usual entry framing (south, high over the
+   low cutaway wall), it rises and pulls back a little as it
+   swings round — high enough to see over the north / east /
+   west walls into the dollhouse interior the whole way, never
+   clipping through a wall or the furniture — then settles
+   back into exactly the entry framing it started from.
+   avatarBusy stays on for the whole turn (see enterShopScene),
+   so floor taps, the ghost clerk and the nav buttons all wait
+   until it finishes; a drag / pinch / wheel from the visitor
+   takes the camera over at once and ends the turn where it is.
+   Skipped under reduced motion, like the other camera moves. */
+function startShopOrbit(done){
+  if(reducedMotion){done();return;}
+  shopOrbit={t:-0.3,dur:4.8,az0:sph.az,pol0:sph.pol,dist0:sph.dist,
+    target0:target.clone(),done:done};
+}
+function finishShopOrbit(restore){
+  if(!shopOrbit)return;
+  var o=shopOrbit;shopOrbit=null;
+  if(restore){
+    target.copy(o.target0);
+    sph.az=o.az0;sph.pol=o.pol0;sph.dist=o.dist0;
+  }
+  if(o.done)o.done();
+}
+function cancelShopOrbit(){shopOrbit=null;}
+function updateShopOrbit(dt){
+  if(!shopOrbit)return;
+  var o=shopOrbit;o.t+=dt;
+  if(o.t<0)return;   /* let the whiteout fade clear first */
+  var k=Math.min(1,o.t/o.dur);
+  var e=k*k*(3-2*k);            /* ease in and out of the turn */
+  var lift=Math.sin(Math.PI*k); /* rise + pull back mid-turn */
+  target.copy(o.target0);
+  sph.az=o.az0+Math.PI*2*e;
+  sph.pol=o.pol0-0.36*lift;
+  sph.dist=o.dist0+1.35*lift;
+  if(k>=1)finishShopOrbit(true);
+}
 
 /* drag orbit + pinch / wheel */
 var pointers={},dragMoved=0,lastPinch=0;
@@ -5347,11 +5395,12 @@ renderer.domElement.addEventListener('pointermove',function(e){
     var a=pointers[ids[0]],b=pointers[ids[1]];
     var d=Math.hypot(a.x-b.x,a.y-b.y);
     if(lastPinch)sph.dist=THREE.MathUtils.clamp(sph.dist*lastPinch/d,2.6,26);
-    lastPinch=d;dragMoved+=10;camGoal=null;followCam=null;return;
+    lastPinch=d;dragMoved+=10;camGoal=null;followCam=null;
+    finishShopOrbit(false);return;
   }
   dragMoved+=Math.abs(dx)+Math.abs(dy);
   if(dragMoved>4){
-    camGoal=null;followCam=null;
+    camGoal=null;followCam=null;finishShopOrbit(false);
     sph.az-=dx*0.0052;
     sph.pol=THREE.MathUtils.clamp(sph.pol-dy*0.0042,0.32,1.48);
   }
@@ -5366,7 +5415,7 @@ renderer.domElement.addEventListener('pointercancel',function(e){delete pointers
 renderer.domElement.addEventListener('wheel',function(e){
   e.preventDefault();
   if(dressScreen)return;
-  camGoal=null;followCam=null;
+  camGoal=null;followCam=null;finishShopOrbit(false);
   sph.dist=THREE.MathUtils.clamp(sph.dist*(1+Math.sign(e.deltaY)*0.08),2.6,26);
 },{passive:false});
 
@@ -7122,12 +7171,21 @@ function enterShopScene(then){
       else{target.set(-0.35,0.85,-0.55);sph.az=0.52;sph.pol=1.04;sph.dist=7.4;}
       setDoor(false);   /* closes behind her, furin again */
       document.getElementById('shopCard').hidden=true;
-      if(then){then();}
-      else{
-        avatarBusy=false;
-        setStatus('入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。おばけ店員さんに話しかけると、写真やお会計もできるね。');
-        updateNav();burstSparkle();
-      }
+      /* one full camera turn around the interior on every
+         entry, settling back into this same framing; only
+         then does control hand back — the walk on to the
+         rack / mirror, or free tapping around the shop.
+         avatarBusy stays on throughout, so nothing can be
+         tapped mid-turn (a camera drag still takes over). */
+      setStatus('入店したよ。店内をぐるっと一周見回すね。');
+      startShopOrbit(function(){
+        if(then){then();}
+        else{
+          avatarBusy=false;
+          setStatus('入店したよ。ガラステーブルをタップすると鏡の前で、ラックをタップすると服の着せ替えができるよ。おばけ店員さんに話しかけると、写真やお会計もできるね。');
+          updateNav();burstSparkle();
+        }
+      });
     });
   },reducedMotion?60:650);
 }
@@ -7135,7 +7193,7 @@ function enterShopScene(then){
    then the scene whiteouts back to the street in front of the
    shop, the closed shell standing again behind her */
 function exitShopScene(){
-  hideGhostCard();
+  hideGhostCard();cancelShopOrbit();
   avatarBusy=true;updateNav();
   setDoor(true);
   setStatus('ちりん……またね、夜光昼夢。');
@@ -7701,7 +7759,8 @@ function animate(){
   if(now-lastRender<33)return;   /* cap at ~30fps */
   lastRender=now;
   var dt=Math.min((now-lastT)/1000,0.12);lastT=now;elapsed+=dt;
-  if(camGoal){
+  if(shopOrbit)updateShopOrbit(dt);
+  else if(camGoal){
     camGoal.k=Math.min(1,camGoal.k+dt/1.15);
     var e=1-Math.pow(1-camGoal.k,3);
     target.lerpVectors(camGoal.t0,camGoal.t,e);
@@ -7710,7 +7769,7 @@ function animate(){
     sph.dist=camGoal.dist0+(camGoal.dist-camGoal.dist0)*e;
     if(camGoal.k>=1)camGoal=null;
   }
-  if(followCam&&!camGoal){
+  if(followCam&&!camGoal&&!shopOrbit){
     var fk=1-Math.exp(-dt*3.4);
     target.x+=(avatar.position.x-target.x)*fk;
     target.y+=(avatar.position.y+0.88-target.y)*fk;
