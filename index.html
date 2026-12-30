@@ -55,6 +55,15 @@
     display:none!important}
   body.shop-banner #filmGrain{display:none}
   body.shop-banner #bannerCaption,body.shop-banner #bannerFade{display:block}
+  /* #shop-youtube: the same hidden capture stage, reframed for a
+     16:9 YouTube film. The shop name sits alone at the top centre;
+     the BASE banner's second line never shows. */
+  body.shop-youtube #bannerCaption{top:0;bottom:auto;
+    padding:3.1% 0 7.5%;
+    background:linear-gradient(to bottom,rgba(10,8,20,.58),rgba(10,8,20,.22) 55%,transparent)}
+  body.shop-youtube #bannerCaption .bTitle{
+    font-size:clamp(24px,3.05vw,62px)}
+  body.shop-youtube #bannerCaption .bSub{display:none}
   .title{position:fixed;top:14px;left:16px;z-index:5;pointer-events:none;
     background:rgba(250,248,242,.82);
     border:1px solid rgba(60,60,80,.14);border-radius:4px;padding:10px 14px 9px;max-width:min(78vw,340px)}
@@ -7066,7 +7075,11 @@ var BGM_BAR=5.2;
 function bgmMidi(m){return 440*Math.pow(2,(m-69)/12);}
 function bgmEnsure(){
   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-  if(audioCtx.state==='suspended')audioCtx.resume();
+  /* an OfflineAudioContext (the YouTube capture render) must not be
+     resumed before every bar has been scheduled */
+  if(audioCtx.state==='suspended'
+     &&!(window.OfflineAudioContext&&audioCtx instanceof OfflineAudioContext))
+    audioCtx.resume();
   if(bgmVerbIn)return;
   /* the one master gain every BGM path runs through, so ducking
      for the phone announcement also hushes the reverb/echo tails
@@ -13510,11 +13523,30 @@ var LID_HINGE=new THREE.Vector3(-0.69,0.985,-0.55);
 /* map poster, framed on the clear stretch of north wall east of
    the shelves (nothing in front of it, visible from the entry
    view): tap opens the shared map link */
-var mapPoster=null;
+var mapPoster=null,mapPinHalo=null;
 (function(){
   frame(room,0.82,1.0,0.05,MAT.woodDark,3.02,2.0,-L+0.05);
   mapPoster=plane(room,0.72,0.9,M(0xffffff,0.9,0,{map:mapTex}),
     3.02,2.0,-L+0.045);
+  /* soft red ring around the pin head, gently pulsing in the
+     loop so the poster reads as tappable — the same ring as
+     the standalone 醒前葬 room, scaled to this pin (head centre
+     is at texture 0.58w / 0.335h -> poster-local +0.058 /
+     +0.149). It sits in front of the poster but the tap
+     raycast still targets the poster itself */
+  var haloTex=canvasTex(256,256,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    g.shadowColor='rgba(217,43,58,0.7)';g.shadowBlur=20;
+    g.strokeStyle='rgba(217,43,58,0.92)';g.lineWidth=10;
+    g.beginPath();g.arc(w/2,h/2,86,0,7);g.stroke();
+    g.shadowBlur=0;
+    g.strokeStyle='rgba(255,253,246,0.55)';g.lineWidth=3;
+    g.beginPath();g.arc(w/2,h/2,74,0,7);g.stroke();
+  });
+  mapPinHalo=plane(room,0.31,0.31,new THREE.MeshBasicMaterial({
+    map:haloTex,transparent:true,opacity:0.85,depthWrite:false}),
+    3.02+0.058,2.0+0.149,-L+0.065);
+  mapPinHalo.receiveShadow=false;mapPinHalo.renderOrder=4;
 })();
 /* six venue photos pasted on the walls; tap one to see it large.
    Aspect ratios kept as sent, nothing cropped. */
@@ -14861,6 +14893,12 @@ function animate(){
       }
       if(coffinPulseT>0)coffinPulseT=Math.max(0,coffinPulseT-dt/0.7);
       if(dust)dust.rotation.y=t0*0.008;
+      if(mapPinHalo){
+        var haloPulse=0.5+0.5*Math.sin(t0*2.6);
+        var haloScale=0.94+haloPulse*0.14;
+        mapPinHalo.scale.set(haloScale,haloScale,1);
+        mapPinHalo.material.opacity=0.55+haloPulse*0.4;
+      }
     }
     updateCoffin(dt,t0);
     var moving=(coffinPhase&&coffinPhase!=='walk')?false:updateAvatar(dt,t0);
@@ -16337,9 +16375,9 @@ if(location.hash==='#doors'){
     updateNav();
   });
 }
-/* ---------- #shop-banner: capture mode for the BASE banner ----------
+/* ---------- #shop-banner / #shop-youtube: capture modes ----------
    Not linked from anywhere in the game: opening the page with
-   this hash lands in the shop interior with the avatar, its
+   #shop-banner lands in the shop interior with the avatar, its
    「あなた」 tag and every UI layer hidden (see the CSS), and
    exposes window.__shopBanner.seek(t) so frames can be rendered
    deterministically for the 9:5 banner GIF / MP4. The camera
@@ -16351,11 +16389,22 @@ if(location.hash==='#doors'){
    to the glass table from the south-west and holds while the
    caption fades in. A short fade through dark at both ends
    makes the loop join cleanly. #shop-banner-notext drops the
-   caption. Normal play never touches any of this. */
-if(location.hash.indexOf('#shop-banner')===0){
+   caption.
+   #shop-youtube reuses that same 13-second opening at 16:9 with
+   only the shop name at the top centre, then brings in the
+   black long-haired, green-eyed avatar to change outfits by the
+   racks and try on accessories by the mirror, closing on a wide
+   shot of the dressed avatar in the shop (44 seconds in all).
+   It also exposes an offline render of the shop's own BGM, made
+   by the same Web Audio generation code. Normal play never
+   touches any of this. */
+if(location.hash.indexOf('#shop-banner')===0
+   ||location.hash.indexOf('#shop-youtube')===0){
+  var youtubeMode=location.hash.indexOf('#shop-youtube')===0;
   window.__shopBannerMode=true;
   document.body.classList.add('shop-banner');
-  var bannerNoText=location.hash.indexOf('notext')>=0;
+  if(youtubeMode)document.body.classList.add('shop-youtube');
+  var bannerNoText=!youtubeMode&&location.hash.indexOf('notext')>=0;
   avatarLoc='shop';avatarBusy=true;homeSleeping=false;homeAction=null;
   homeDim=0;
   avatar.position.set(2.35,0,-0.55);
@@ -16373,10 +16422,56 @@ if(location.hash.indexOf('#shop-banner')===0){
   [filmBulbs,filmWarm,windowShaft,dust,doorPivot].forEach(function(o){
     if(o)bannerKeep[o.uuid]=true;
   });
+  if(youtubeMode){
+    /* capture at exactly the viewport size: the film is rendered
+       frame by frame in software, and supersampling would only
+       slow that down */
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    /* the avatar joins after the opening orbit: black long hair,
+       green eyes, no angel parts, nothing tried on yet */
+    bannerKeep[avatar.uuid]=true;
+    Object.keys(hairGroups).forEach(function(k){
+      hairGroups[k].visible=(k==='long');});
+    if(hairShellNormal)hairShellNormal.visible=true;
+    if(hairShellVeryShort)hairShellVeryShort.visible=false;
+    if(faceLockGroup)faceLockGroup.visible=true;
+    avatarHairMats[0].color.setHex(0x2e2a3d);
+    avatarHairMats[1].color.setHex(0x2e2a3d).multiplyScalar(0.82);
+    avatarHairMats[2].color.setHex(0x2e2a3d);
+    irisMat.color.setHex(0x4d9a6a);irisMat.emissive.setHex(0x4d9a6a);
+    irisMat.emissiveIntensity=0.42;
+    pupilMat.color.setHex(0x4d9a6a).multiplyScalar(0.3);
+    pupilMat.emissive.copy(pupilMat.color);
+    if(haloGroup)haloGroup.visible=false;
+    if(wingL)wingL.visible=false;
+    if(wingR)wingR.visible=false;
+    if(angelPin)angelPin.visible=false;
+    PRODUCTS.forEach(function(prod){setAccVisible(prod.id,false);});
+    setAccVisible('bracelet',false);
+    /* a touch larger on camera, so the ring and bracelet read
+       in the close-up */
+    if(accGroups.corsetRingGold)accGroups.corsetRingGold.scale.setScalar(0.66);
+    if(accGroups.bracelet)accGroups.bracelet.scale.setScalar(1.15);
+    ribbonMatEarA.color.setHex(0xb03046);
+    ribbonMatEarB.color.setHex(0x2b2733);
+    setOutfitMode(true);
+    eyeGroups.forEach(function(e,i){e.position.x=i===0?-0.105:0.105;});
+  }
   scene.children.slice().forEach(function(o){
     if(o.isLight||bannerKeep[o.uuid]||o.userData.shopShell)return;
     o.visible=false;
   });
+  if(youtubeMode){
+    /* point lights belonging to home, the street and the try-on
+       stages cannot reach the shop, but the renderer still pays
+       for them in every material; switch them off for capture */
+    scene.children.forEach(function(o){
+      if(o.isPointLight
+         &&(Math.abs(o.position.x)>6||Math.abs(o.position.z)>6))
+        o.visible=false;
+    });
+  }
   /* the dollhouse cutaway leaves the south side open and the
      room roofless; for the banner the camera is inside the
      room, so close both with plain plaster (capture mode
@@ -16418,16 +16513,125 @@ if(location.hash.indexOf('#shop-banner')===0){
   function bannerSeg(t,a,b){
     var k=(t-a)/(b-a);return k<0?0:k>1?1:k*k*(3-2*k);
   }
-  function bannerSeek(t){
-    t=Math.max(0,Math.min(13,t));
-    /* piecewise time -> curve parameter, so each leg keeps
-       its own duration while the path stays smooth */
+  /* ---- #shop-youtube timeline after the 13-second opening ---- */
+  var youtubeDuration=44;
+  var ytRackKeys=[
+    [13.0,[-0.55,1.58,0.95],[-2.72,0.94,-1.62]],
+    [16.8,[-0.82,1.50,0.82],[-2.72,0.94,-1.62]],
+    [21.5,[-1.05,1.46,0.98],[-2.70,0.94,-1.60]],
+    [25.52,[-0.72,1.52,0.72],[-2.70,0.94,-1.60]]
+  ];
+  var ytAccessoryKeys=[
+    [25.52,[-1.05,1.55,-0.15],[-0.18,1.14,-2.35]],
+    [28.2,[-0.84,1.48,-0.70],[-0.24,1.24,-2.35]],
+    [30.4,[-0.45,1.46,-0.82],[-0.06,1.25,-2.35]],
+    [32.8,[0.22,1.48,-0.82],[0.08,1.26,-2.35]],
+    [35.58,[0.38,1.52,-0.62],[0.08,1.22,-2.35]]
+  ];
+  var ytFinalKeys=[
+    [35.58,[4.35,2.42,3.25],[-0.75,0.96,-0.90]],
+    [39.5,[4.05,2.28,3.02],[-0.70,0.96,-0.88]],
+    [44.0,[3.82,2.18,2.82],[-0.66,0.96,-0.86]]
+  ];
+  function ytLerp(a,b,k){return a+(b-a)*k;}
+  function ytKeys(keys,t){
+    t=Math.max(keys[0][0],Math.min(keys[keys.length-1][0],t));
     var i=0;
-    while(i<bannerKeys.length-2&&t>bannerKeys[i+1][0])i++;
-    var t0=bannerKeys[i][0],t1=bannerKeys[i+1][0];
-    var u=(i+(t-t0)/(t1-t0))/(bannerKeys.length-1);
-    camera.position.copy(bannerPosCurve.getPoint(u));
-    camera.lookAt(bannerLookCurve.getPoint(u));
+    while(i<keys.length-2&&t>keys[i+1][0])i++;
+    var k=bannerSeg(t,keys[i][0],keys[i+1][0]);
+    function mix(a,b){
+      return [ytLerp(a[0],b[0],k),ytLerp(a[1],b[1],k),ytLerp(a[2],b[2],k)];
+    }
+    return {pos:mix(keys[i][1],keys[i+1][1]),
+            look:mix(keys[i][2],keys[i+1][2])};
+  }
+  function ytSetOutfit(id){
+    if(!id){setOutfitMode(true);return;}
+    for(var i=0;i<OUTFITS.length;i++)
+      if(OUTFITS[i][0]===id){
+        setOutfit(OUTFITS[i][0],OUTFITS[i][3],OUTFITS[i][4]);return;
+      }
+  }
+  function youtubePose(t){
+    avatar.visible=t>=13;
+    if(t<13)return;
+    /* everyday clothes for a breath, then three outfits by the
+       racks: ジャージチャイナ, 紅のロリィタ, 白の退廃天使 */
+    ytSetOutfit(t<14.3?null:t<18.0?'china':t<21.7?'lolita':'angel');
+    /* accessories arrive one at a time by the mirror: the bicolour
+       corset ear cuff, then the gold-base corset piercing ring
+       and pearl bracelet on the raised hand */
+    PRODUCTS.forEach(function(prod){setAccVisible(prod.id,false);});
+    setAccVisible('bracelet',false);
+    if(t>=27.0)setAccVisible('earCorsetBi',true);
+    if(t>=31.0){
+      setAccVisible('corsetRingGold',true);
+      setAccVisible('bracelet',true);
+    }
+    var heading,armLZ=-ARM_REST,armRZ=ARM_REST,armRX=0;
+    if(t<25.52){
+      avatar.position.set(-2.72,0,-1.62);
+      heading=0.68+Math.sin((t-13)*0.55)*0.24;
+      armLZ=-ARM_REST+Math.sin(t*1.7)*0.045;
+      armRZ=ARM_REST-Math.sin(t*1.7+0.6)*0.045;
+    }else if(t<35.58){
+      avatar.position.set(-0.18,0,-2.35);
+      heading=-0.10+0.18*bannerSeg(t,28.5,32.0);
+      var raise=bannerSeg(t,30.4,31.15);
+      armRZ=ytLerp(ARM_REST,2.32,raise)
+        +(raise>=1?Math.sin(t*2.0)*0.035:0);
+      armRX=-0.06*raise;
+    }else{
+      avatar.position.set(1.28,0,-0.92);
+      heading=0.52+Math.sin((t-35.58)*0.35)*0.08;
+      armLZ=-0.50;armRZ=0.68;
+    }
+    avatar.rotation.y=heading;
+    armL.rotation.set(0,0,armLZ);
+    armR.rotation.set(armRX,0,armRZ);
+    legL.rotation.set(0,0,0);legR.rotation.set(0,0,0);
+    avatarBody.rotation.set(0,0,Math.sin(t*1.35)*0.012);
+    var bodyY=Math.sin(t*1.8)*0.008;
+    [14.3,18.0,21.7].forEach(function(eventT){
+      var age=t-eventT;
+      if(age>=0&&age<0.55)bodyY+=Math.sin(age/0.55*Math.PI)*0.05;
+    });
+    avatarBody.position.y=bodyY;
+    var eyeScale=(t%3.6)>3.46?0.12:1;
+    eyeGroups.forEach(function(e){e.scale.y=eyeScale;});
+    /* a sparkle burst at every change, as on the try-on screens */
+    var sparkleAge=99;
+    [14.3,18.0,21.7,27.0,31.0].forEach(function(eventT){
+      if(t>=eventT)sparkleAge=Math.min(sparkleAge,t-eventT);
+    });
+    if(sparkles){
+      if(sparkleAge<1.15){
+        var sparkleK=1-sparkleAge/1.15;
+        sparkles.material.opacity=sparkleK*0.95;
+        sparkles.rotation.y=t*2.4;
+        var sparkleS=1+(1-sparkleK)*0.55;
+        sparkles.scale.set(sparkleS,1,sparkleS);
+      }else sparkles.material.opacity=0;
+    }
+  }
+  function bannerSeek(t){
+    t=Math.max(0,Math.min(youtubeMode?youtubeDuration:13,t));
+    if(youtubeMode)youtubePose(t);
+    if(youtubeMode&&t>13){
+      var shot=ytKeys(t<25.52?ytRackKeys:
+        t<35.58?ytAccessoryKeys:ytFinalKeys,t);
+      camera.position.set(shot.pos[0],shot.pos[1],shot.pos[2]);
+      camera.lookAt(shot.look[0],shot.look[1],shot.look[2]);
+    }else{
+      /* piecewise time -> curve parameter, so each leg keeps
+         its own duration while the path stays smooth */
+      var i=0;
+      while(i<bannerKeys.length-2&&t>bannerKeys[i+1][0])i++;
+      var t0=bannerKeys[i][0],t1=bannerKeys[i+1][0];
+      var u=(i+(t-t0)/(t1-t0))/(bannerKeys.length-1);
+      camera.position.copy(bannerPosCurve.getPoint(u));
+      camera.lookAt(bannerLookCurve.getPoint(u));
+    }
     /* the clerk keeps bobbing, the sewing needle idles */
     if(ghostGroup){
       ghostGroup.position.y=Math.sin(t*1.6)*0.07;
@@ -16440,14 +16644,121 @@ if(location.hash.indexOf('#shop-banner')===0){
     }
     if(sewingNeedle)sewingNeedle.position.y=0.9+Math.abs(Math.sin(t*7))*0.028;
     if(sewingWheel)sewingWheel.rotation.x=t*2.2;
-    bannerCaptionEl.style.opacity=bannerNoText?'0':
-      String(bannerSeg(t,10.8,11.6)*(1-bannerSeg(t,12.35,12.85)));
-    bannerFadeEl.style.opacity=
-      String(Math.max(1-bannerSeg(t,0,0.55),bannerSeg(t,12.45,13)));
+    if(youtubeMode){
+      /* the shop name alone: over the opening, away for the
+         try-ons, back for the closing wide shot */
+      bannerCaptionEl.style.opacity=String(Math.min(1,
+        bannerSeg(t,0.35,1.15)*(1-bannerSeg(t,12.25,12.9))
+        +bannerSeg(t,36.45,37.25)*(1-bannerSeg(t,43.15,43.85))));
+      bannerFadeEl.style.opacity=String(Math.max(
+        1-bannerSeg(t,0,0.55),
+        bannerSeg(t,12.45,13)*(1-bannerSeg(t,13,13.55)),
+        bannerSeg(t,25.12,25.52)*(1-bannerSeg(t,25.52,26.02)),
+        bannerSeg(t,35.18,35.58)*(1-bannerSeg(t,35.58,36.08)),
+        bannerSeg(t,43.25,44)));
+      /* the avatar moves gently; refreshing its shadow every
+         third captured frame is plenty and keeps capture fast */
+      renderer.shadowMap.needsUpdate=(Math.round(t*30)%3===0);
+    }else{
+      bannerCaptionEl.style.opacity=bannerNoText?'0':
+        String(bannerSeg(t,10.8,11.6)*(1-bannerSeg(t,12.35,12.85)));
+      bannerFadeEl.style.opacity=
+        String(Math.max(1-bannerSeg(t,0,0.55),bannerSeg(t,12.45,13)));
+    }
     renderer.render(scene,camera);
   }
-  window.__shopBanner={duration:13,seek:bannerSeek,ready:true};
-  renderer.shadowMap.needsUpdate=true;   /* once: the room is static */
+  /* the shop BGM, rendered offline by the very same generation
+     code that plays in the shop (pads, music box, generated
+     reverb and echo, vinyl crackle), with a gentle fade at both
+     ends; returned as base64 WAV for the film's soundtrack */
+  function youtubeWavBase64(buffer){
+    var channels=buffer.numberOfChannels,length=buffer.length;
+    var bytes=44+length*channels*2;
+    var wav=new ArrayBuffer(bytes),view=new DataView(wav);
+    function writeText(offset,text){
+      for(var i=0;i<text.length;i++)view.setUint8(offset+i,text.charCodeAt(i));
+    }
+    writeText(0,'RIFF');view.setUint32(4,bytes-8,true);
+    writeText(8,'WAVEfmt ');view.setUint32(16,16,true);
+    view.setUint16(20,1,true);view.setUint16(22,channels,true);
+    view.setUint32(24,buffer.sampleRate,true);
+    view.setUint32(28,buffer.sampleRate*channels*2,true);
+    view.setUint16(32,channels*2,true);view.setUint16(34,16,true);
+    writeText(36,'data');view.setUint32(40,length*channels*2,true);
+    var channelData=[];
+    for(var c=0;c<channels;c++)channelData.push(buffer.getChannelData(c));
+    var offset=44;
+    for(var i=0;i<length;i++)
+      for(var ch=0;ch<channels;ch++){
+        var sample=Math.max(-1,Math.min(1,channelData[ch][i]));
+        view.setInt16(offset,sample<0?sample*32768:sample*32767,true);
+        offset+=2;
+      }
+    var binary='',chunk=0x8000,view8=new Uint8Array(wav);
+    for(var j=0;j<view8.length;j+=chunk)
+      binary+=String.fromCharCode.apply(null,view8.subarray(j,j+chunk));
+    return btoa(binary);
+  }
+  function renderYoutubeBgm(duration){
+    duration=duration||youtubeDuration;
+    var sampleRate=48000;
+    var offline=new OfflineAudioContext(2,
+      Math.ceil(duration*sampleRate),sampleRate);
+    audioCtx=offline;
+    bgmVerbIn=null;bgmEchoIn=null;bgmMaster=null;
+    bgmOn=false;bgmSession=null;
+    /* a fixed seed for the impulse, crackle and detune, so the
+       render is repeatable; the music itself is unchanged */
+    var originalRandom=Math.random,seed=20261230;
+    Math.random=function(){
+      seed|=0;seed=seed+0x6D2B79F5|0;
+      var r=Math.imul(seed^seed>>>15,1|seed);
+      r=r+Math.imul(r^r>>>7,61|r)^r;
+      return ((r^r>>>14)>>>0)/4294967296;
+    };
+    try{
+      bgmEnsure();
+      var bus=offline.createGain();
+      bus.gain.setValueAtTime(0,0);
+      bus.gain.linearRampToValueAtTime(0.6,1.6);
+      bus.gain.setValueAtTime(0.6,Math.max(1.6,duration-3.2));
+      bus.gain.linearRampToValueAtTime(0.0001,duration-0.08);
+      bus.connect(bgmMaster);
+      var verbSend=offline.createGain();verbSend.gain.value=0.55;
+      bus.connect(verbSend);verbSend.connect(bgmVerbIn);
+      var echoSend=offline.createGain();echoSend.gain.value=0.3;
+      bus.connect(echoSend);echoSend.connect(bgmEchoIn);
+      var cLen=sampleRate*3;
+      var cBuf=offline.createBuffer(1,cLen,sampleRate);
+      var cData=cBuf.getChannelData(0);
+      for(var i=0;i<cLen;i++)cData[i]=(Math.random()*2-1)*0.1;
+      for(var p=0;p<130;p++){
+        var pos=(Math.random()*cLen)|0;
+        var amp=(0.4+Math.random()*0.6)*(Math.random()<0.5?-1:1);
+        var dec=30+Math.random()*110;
+        for(var j=0;j<dec&&pos+j<cLen;j++)
+          cData[pos+j]+=amp*Math.exp(-j/(dec*0.3));
+      }
+      var crackle=offline.createBufferSource();
+      crackle.buffer=cBuf;crackle.loop=true;
+      var hp=offline.createBiquadFilter();
+      hp.type='highpass';hp.frequency.value=2200;
+      var crackleGain=offline.createGain();crackleGain.gain.value=0.02;
+      crackle.connect(hp);hp.connect(crackleGain);crackleGain.connect(bus);
+      crackle.start(0);
+      for(var step=0,barT=0.1;barT<duration;step++,barT+=BGM_BAR)
+        bgmBar(bus,step,barT);
+    }finally{
+      Math.random=originalRandom;
+    }
+    return offline.startRendering().then(youtubeWavBase64);
+  }
+  window.__shopBanner={duration:youtubeMode?youtubeDuration:13,
+    seek:bannerSeek,ready:true};
+  if(youtubeMode)
+    window.__shopYoutube={duration:youtubeDuration,seek:bannerSeek,
+      renderBgm:renderYoutubeBgm,ready:true};
+  renderer.shadowMap.needsUpdate=true;
   bannerSeek(0);
 }
 }
