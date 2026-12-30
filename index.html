@@ -1838,12 +1838,15 @@ function ribbonMat(hex){
    colour for the bicolour versions. The avatar and the big
    mirror hand share the same material per category, so the
    picker recolours both together. */
-var ribbonMatRingA=ribbonMat(0x2b2733),ribbonMatRingB=ribbonMat(0xb03046);
-var ribbonMatEarA=ribbonMat(0x2b2733),ribbonMatEarB=ribbonMat(0xb03046);
-var RIBBON_COLORS=[['黒',0x2b2733,'#2b2733'],['白',0xf6f1e8,'#f6f1e8'],
-  ['赤',0xb03046,'#b03046'],['桃',0xf0a8bc,'#f0a8bc'],['紫',0x7a5fa8,'#7a5fa8'],
-  ['青',0x3a5a9c,'#3a5a9c'],['空',0xa8cfe8,'#a8cfe8'],['緑',0x4d7a5a,'#4d7a5a'],
-  ['黄',0xe0b84a,'#e0b84a'],['橙',0xe07b39,'#e07b39']];
+/* deep, saturated dye lots: the same ten hues, dyed darker so
+   the lace-up reads richly under the shop's dim light and ACES
+   tonemapping instead of washing out pale */
+var ribbonMatRingA=ribbonMat(0x17131f),ribbonMatRingB=ribbonMat(0x9e122f);
+var ribbonMatEarA=ribbonMat(0x17131f),ribbonMatEarB=ribbonMat(0x9e122f);
+var RIBBON_COLORS=[['黒',0x17131f,'#17131f'],['白',0xf3ead9,'#f3ead9'],
+  ['赤',0x9e122f,'#9e122f'],['桃',0xe56b92,'#e56b92'],['紫',0x5b3a96,'#5b3a96'],
+  ['青',0x1f4396,'#1f4396'],['空',0x5da9dd,'#5da9dd'],['緑',0x2e6b3e,'#2e6b3e'],
+  ['黄',0xe0a416,'#e0a416'],['橙',0xd95d14,'#d95d14']];
 function pMesh(geo,material,x,y,z,parent){
   var m=new THREE.Mesh(geo,material);
   m.position.set(x||0,y||0,z||0);m.castShadow=true;
@@ -2264,7 +2267,7 @@ function buildCigNecklace(pair){
 /* どこでもチャイナボタン */
 function buildChinaButton(hex){
   var g=new THREE.Group();
-  var cord=ribbonMat(hex||0xa8324a);
+  var cord=ribbonMat(hex||0x9e122f);
   [-1,1].forEach(function(sd){
     var loop=pMesh(new THREE.TorusGeometry(0.034,0.011,10,24),cord,sd*0.052,0,0,g);
     loop.scale.set(1.25,0.85,0.7);
@@ -2387,7 +2390,7 @@ var PRODUCTS=[
  {id:'chinaButton',cat:'other',name:'どこでもチャイナボタン',price:550,
   url:'https://yakouchuumu.theshop.jp/items/66058941',
   desc:'どんな服も中華風にできる、安全ピン付きチャイナボタン。',
-  make:function(){return buildChinaButton(0xa8324a);}},
+  make:function(){return buildChinaButton(0x9e122f);}},
  {id:'tattooRe',cat:'other',name:'再解釈のタトゥーシール',price:1210,
   url:'https://yakouchuumu.theshop.jp/items/38115936',
   desc:'肌の特徴を活かすタトゥーシール。頬に貼ってみたよ。',
@@ -2450,23 +2453,23 @@ var gemMats=[],tableGlassMat=null;
   }
   /* corset-piercing rings in a row of ribbon colours (+ gold) */
   box(1.0,0.05,0.3,velvetNavy,-0.88,0.865,-0.34,tableG);
-  [[0x2b2733,prodSilver],[0xb03046,prodSilver],[0x7a5fa8,prodSilver],
-   [0xa8cfe8,prodSilver],[0x2b2733,prodGold]].forEach(function(r,i){
+  [[0x17131f,prodSilver],[0x9e122f,prodSilver],[0x5b3a96,prodSilver],
+   [0x5da9dd,prodSilver],[0x17131f,prodGold]].forEach(function(r,i){
     place(buildCorsetRing(r[1],ribbonMat(r[0]),null,false),
       -1.24+i*0.18,0.955,-0.34,0.62,(i-2)*0.09);
   });
   /* bicolour + chain versions, front of the row */
-  place(buildCorsetRing(prodSilver,ribbonMat(0xf0a8bc),ribbonMat(0x2b2733),false),
+  place(buildCorsetRing(prodSilver,ribbonMat(0xe56b92),ribbonMat(0x17131f),false),
     -1.18,0.95,-0.08,0.58,0.25);
   place(buildCorsetRing(prodSilver,null,null,true),-0.94,0.95,-0.06,0.58,-0.2);
   tentCard(['コルセットピアスリング','¥1,760〜 全10色'],-0.88,0.14,0);
   /* simple ribbon rings + china buttons, front left */
   box(0.52,0.04,0.26,velvetWine,-1.08,0.86,0.38,tableG).rotation.y=0.08;
-  [0xf0a8bc,0xf6f1e8,0x2b2733].forEach(function(c,i){
+  [0xe56b92,0xf3ead9,0x17131f].forEach(function(c,i){
     place(buildSimpleRibbonRing(ribbonMat(c)),-1.24+i*0.16,0.93,0.38,0.55,(i-1)*0.15);
   });
-  place(buildChinaButton(0xa8324a),-0.62,0.885,0.4,0.62,0.2,-1.15);
-  place(buildChinaButton(0x2e4a7a),-0.44,0.885,0.44,0.62,-0.15,-1.15);
+  place(buildChinaButton(0x9e122f),-0.62,0.885,0.4,0.62,0.2,-1.15);
+  place(buildChinaButton(0x1f4396),-0.44,0.885,0.44,0.62,-0.15,-1.15);
   tentCard(['シンプルリボンリング','¥550 ／ チャイナボタン ¥550'],-0.72,0.56,0.05);
   /* armour rings on finger stands, poison ring on a cushion */
   [[buildArmorRing('angel'),-0.3],[buildArmorRing('butterfly'),-0.02]].forEach(function(a){
@@ -2489,7 +2492,7 @@ var gemMats=[],tableGlassMat=null;
     earIn.rotation.z=0.18;tableG.add(earIn);
   }
   earStand(0.6,-0.04);earStand(0.94,-0.04);
-  place(buildEarCorset(ribbonMat(0x2b2733),null),0.6,1.13,0.03,0.6,0.1);
+  place(buildEarCorset(ribbonMat(0x17131f),null),0.6,1.13,0.03,0.6,0.1);
   place(buildIndustrial('fish'),0.94,1.13,0.03,0.58,-0.15);
   tentCard(['フェイクコルセットピアス','イヤーカフ ¥1,980'],0.6,0.22,0);
   /* the rest of the fake industrials pinned on a board */
@@ -3210,7 +3213,7 @@ var ghostGroup=null,ghostArmL=null,ghostArmR=null,ghostEyes=[],
   });
   /* a velvet tray of corset rings waiting by the register */
   box(0.54,0.03,0.32,mat(0x5c2733,1),-0.58,0.968,2.98,g);
-  [[0x7a5fa8,-0.74],[0x2b2733,-0.58],[0xf0a8bc,-0.42]].forEach(function(r){
+  [[0x5b3a96,-0.74],[0x17131f,-0.58],[0xe56b92,-0.42]].forEach(function(r){
     var ring=buildCorsetRing(prodSilver,ribbonMat(r[0]),null,false);
     ring.position.set(r[1],1.015,2.98);ring.scale.setScalar(0.52);
     ring.rotation.y=Math.PI;g.add(ring);
@@ -16453,8 +16456,8 @@ if(location.hash.indexOf('#shop-banner')===0
        in the close-up */
     if(accGroups.corsetRingGold)accGroups.corsetRingGold.scale.setScalar(0.66);
     if(accGroups.bracelet)accGroups.bracelet.scale.setScalar(1.15);
-    ribbonMatEarA.color.setHex(0xb03046);
-    ribbonMatEarB.color.setHex(0x2b2733);
+    ribbonMatEarA.color.setHex(0x9e122f);
+    ribbonMatEarB.color.setHex(0x17131f);
     setOutfitMode(true);
     eyeGroups.forEach(function(e,i){e.position.x=i===0?-0.105:0.105;});
   }
