@@ -199,6 +199,27 @@
   .avatarPanel .eyeBtn{width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;position:relative}
   .avatarPanel .eyeBtn .swatch{width:18px;height:18px;margin:0;position:absolute;inset:0;margin:auto}
   .avatarPanel .mini{font-size:11.5px;padding:5px 10px;min-height:32px}
+  /* 「歩く」コントローラー: the same look as the 冥晰夢 / 息嘯 rooms —
+     a translucent big circle with a small 「歩く」 knob, bottom left.
+     In the store scenes it rides just above the choice panel (JS
+     sets its bottom from the panel's top edge, so folding the
+     panel drops it back toward the corner); in the gallery venues
+     it sits in the corner like the standalone rooms. It is shown
+     only while walking is possible. */
+  .walkStick{position:fixed;left:18px;z-index:8;width:104px;height:104px;border-radius:50%;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:rgba(255,255,255,.35);border:1px solid rgba(90,125,150,.4);
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    display:none;touch-action:none;user-select:none;-webkit-user-select:none;
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+  .walkStick.show{display:block}
+  .walkStick .knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;
+    transform:translate(-50%,-50%);background:rgba(255,255,255,.85);
+    border:1px solid rgba(90,125,150,.45);box-shadow:0 3px 12px rgba(70,110,140,.25);
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;letter-spacing:.2em;text-indent:.2em;color:#4a6474;pointer-events:none}
+  .galleryScene .walkStick{z-index:12;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   /* dedicated try-on screens (mirror / clothing rack): the panel
      stays compact at the bottom so the avatar fills the screen */
   body.dressing .avatarPanel{width:min(460px,calc(100vw - 20px))}
@@ -1134,6 +1155,7 @@
     </div>
   </div>
 </section>
+<div id="walkStick" class="walkStick" aria-label="歩く"><div class="knob">歩く</div></div>
 <div class="shopCard" id="shopCard" hidden>
   <button type="button" class="cardToggle" id="shopCardToggle" aria-expanded="true"
     aria-controls="shopCardText shopCardLink">たたむ ▼</button>
@@ -1267,13 +1289,13 @@
   </div>
 </section>
 <section id="okisoScene" class="galleryScene" aria-label="個展 2022 息嘯 -ｵｷｿ- 会場" aria-hidden="true">
-<div id="ok-scene" class="g-scene" aria-label="個展のお部屋の3D空間。床をタップすると歩き、ドラッグで見回せます"></div>
+<div id="ok-scene" class="g-scene" aria-label="個展のお部屋の3D空間。左下の丸を倒すか床をタップすると歩き、ドラッグで見回せます"></div>
 <div id="ok-grade" class="g-grade"></div><div id="ok-vignette" class="g-vignette"></div><div id="ok-grain" class="g-grain"></div>
 
 <div id="ok-entry" class="g-entry"><div class="t">個展 2022 息嘯 -ｵｷｿ-</div>
 <div class="def">【名詞】 ため息をつくこと。<br>
 (「おき」は息、「そ」は口をすぼめて息を出す意の「うそ(嘯)」の「そ」と同語源)</div>
-<div class="h">床をタップすると歩くよ</div></div>
+<div class="h">左の丸を倒すか、床をタップすると歩くよ</div></div>
 
 <div id="ok-dayNight" class="g-dayNight" role="group" aria-label="昼と夜の切り替え">
   <button type="button" data-mode="day" aria-pressed="false">☀ 昼</button>
@@ -1283,6 +1305,7 @@
   aria-label="BGMのオン・オフ">♪ BGM ON</button>
 
 
+<div id="ok-stick" class="walkStick" aria-label="歩く"><div class="knob">歩く</div></div>
 <button id="ok-mealCmd" class="g-mealCmd" type="button">食事をする</button>
 <div id="ok-fade" class="g-fade"></div>
 <div id="ok-mealNote" class="g-mealNote">タップすると食べられるよ</div>
@@ -1304,11 +1327,11 @@
 
 </section>
 <section id="yukaiScene" class="galleryScene" aria-label="個展2024 誘海 会場" aria-hidden="true">
-<div id="yu-scene" class="g-scene" aria-label="個展のお部屋の3D空間。床をタップすると歩き、ドラッグで見回せます"></div>
+<div id="yu-scene" class="g-scene" aria-label="個展のお部屋の3D空間。左下の丸を倒すか床をタップすると歩き、ドラッグで見回せます"></div>
 <div id="yu-grade" class="g-grade"></div><div id="yu-water" class="g-water"></div><div id="yu-vignette" class="g-vignette"></div><div id="yu-grain" class="g-grain"></div>
 
 <div id="yu-entry" class="g-entry"><div class="t">個展2024 誘海</div>
-<div class="h">床をタップすると歩くよ</div></div>
+<div class="h">左の丸を倒すか、床をタップすると歩くよ</div></div>
 
 <div id="yu-dayNight" class="g-dayNight" role="group" aria-label="昼と夜の切り替え">
   <button type="button" data-mode="day" aria-pressed="false">☀ 昼</button>
@@ -1318,6 +1341,7 @@
   aria-label="BGMのオン・オフ">♪ BGM ON</button>
 
 
+<div id="yu-stick" class="walkStick" aria-label="歩く"><div class="knob">歩く</div></div>
 <button id="yu-mealCmd" class="g-mealCmd" type="button">食事をする</button>
 <div id="yu-fade" class="g-fade"></div>
 <div id="yu-mealNote" class="g-mealNote">タップすると食べられるよ</div>
@@ -1339,7 +1363,7 @@
 
 </section>
 <section id="seizensoScene" class="galleryScene" aria-label="個展 2026 醒前葬 -ｾｲｾﾞﾝｿｳ- 会場" aria-hidden="true">
-<div id="sz-scene" class="g-scene" aria-label="個展 醒前葬のお部屋の3D空間。床をタップすると歩き、ドラッグで見回せます"></div>
+<div id="sz-scene" class="g-scene" aria-label="個展 醒前葬のお部屋の3D空間。左下の丸を倒すか床をタップすると歩き、ドラッグで見回せます"></div>
 <div id="sz-grade" class="g-grade"></div><div id="sz-vignette" class="g-vignette"></div><div id="sz-grain" class="g-grain"></div>
 
 <div id="sz-entry" class="g-entry"><div class="t">個展 2026 醒前葬 -ｾｲｾﾞﾝｿｳ-</div>
@@ -1353,6 +1377,7 @@
 <button id="sz-bgmBtn" class="g-bgmBtn on" type="button" aria-pressed="true"
   aria-label="BGMのオン・オフ">♪ BGM ON</button>
 
+<div id="sz-stick" class="walkStick" aria-label="歩く"><div class="knob">歩く</div></div>
 <button id="sz-coffinCmd" type="button" aria-label="納棺体験">納棺体験</button>
 <div id="sz-windowMask"><div class="sz-winShutter" id="sz-winShutterL"></div><div class="sz-winShutter" id="sz-winShutterR"></div></div><div id="sz-fadeBlack"></div>
 <button id="sz-wakeBtn" type="button">うまれかわる</button>
@@ -6588,6 +6613,148 @@ filmWarm.position.set(2.5,2.35,-1.1);filmWarm.visible=false;scene.add(filmWarm);
   });
 })();
 
+/* ---------- 「歩く」コントローラー (joystick) ----------
+   The same controller as the 冥晰夢 room and the standalone 息嘯
+   room: a translucent big circle with a small 「歩く」 knob at the
+   bottom left. Hold and tilt to keep walking that way
+   (camera-relative, tilt sets the speed), release to stop. It
+   sits alongside the existing tap-to-walk everywhere the avatar
+   walks — home, street, shop floor, and the three gallery
+   venues — and grabbing it cancels a tap walk in progress.
+   One shared joy state serves every scene's stick element; each
+   scene shows its own stick only while walking is possible
+   there (hidden on the phone screen, the try-on / photo
+   screens, checkout, the meal scene, the 納棺体験, and while a
+   scripted walk or camera move owns the avatar). */
+var joy={x:0,y:0,active:false,id:null,el:null};
+var joyKeys={};
+function joyReset(){
+  if(joy.el){
+    var k=joy.el.querySelector('.knob');
+    if(k)k.style.transform='translate(-50%,-50%)';
+  }
+  joy.active=false;joy.id=null;joy.el=null;joy.x=0;joy.y=0;
+}
+function bindStick(el,onGrab){
+  var knob=el.querySelector('.knob');
+  function move(e){
+    var r=el.getBoundingClientRect();
+    var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    var len=Math.hypot(dx,dy),max=r.width/2-8;
+    if(len>max){dx*=max/len;dy*=max/len;}
+    knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+    joy.x=dx/max;joy.y=dy/max;
+  }
+  el.addEventListener('pointerdown',function(e){
+    e.preventDefault();
+    if(joy.active)return;                 /* one thumb owns the stick */
+    joy.active=true;joy.id=e.pointerId;joy.el=el;
+    if(onGrab)onGrab();
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+    move(e);
+  });
+  el.addEventListener('pointermove',function(e){
+    if(joy.active&&joy.el===el&&e.pointerId===joy.id)move(e);
+  });
+  function release(e){
+    if(joy.active&&joy.el===el&&e.pointerId===joy.id)joyReset();
+  }
+  el.addEventListener('pointerup',release);
+  el.addEventListener('pointercancel',release);
+  el.addEventListener('lostpointercapture',release);
+  el.addEventListener('contextmenu',function(e){e.preventDefault();});
+}
+/* keyboard twin of the stick (WASD / arrows), as in 冥晰夢 */
+window.addEventListener('keydown',function(e){
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  var t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+  var k=e.key.toLowerCase();joyKeys[k]=true;
+  if(k.indexOf('arrow')===0)e.preventDefault();
+});
+window.addEventListener('keyup',function(e){joyKeys[e.key.toLowerCase()]=false;});
+window.addEventListener('blur',function(){joyKeys={};joyReset();});
+/* current stick / keys input, or null inside the dead zone */
+function joyVector(){
+  var ix=joy.x,iy=joy.y;
+  if(joyKeys['w']||joyKeys['arrowup'])iy-=1;
+  if(joyKeys['s']||joyKeys['arrowdown'])iy+=1;
+  if(joyKeys['a']||joyKeys['arrowleft'])ix-=1;
+  if(joyKeys['d']||joyKeys['arrowright'])ix+=1;
+  var il=Math.hypot(ix,iy);
+  if(il<=0.12)return null;
+  return {x:ix,y:iy,len:il,mag:Math.min(il,1)};
+}
+/* where free walking may go in each store scene: the same bounds
+   and furniture obstacles the three-step tap walk uses, so the
+   stick slides along walls and furniture instead of passing
+   through them */
+function freeAreaFor(loc){
+  if(loc==='street')return {bounds:[5.95,10.55,-2.3,21.9],
+    obstacles:[[6.35,-2.75,0.4],[9.1,5.7,0.4],
+      [6.25,11.7,0.55],[6.05,17.2,0.5],[5.8,-2.8,0.6],[6.15,18.2,0.75],
+      [6.3,12.5,0.35],[10.7,15.6,0.35],[11.55,12.6,0.9]]};
+  if(loc==='home')return {bounds:[HX-2.35,HX+2.35,HZ-1.8,HZ+1.9],
+    obstacles:[[HX-0.85,HZ-1.53,0.78],[HX+0.38,HZ-1.48,0.52],
+      [HX+2.02,HZ-1.53,0.36],[HX+1.72,HZ+0.1,0.72],[HX+1.72,HZ+1.55,0.72],
+      [HX+0.82,HZ-0.78,0.34]]};
+  return {bounds:[-4.45,4.45,-2.55,2.55],   /* shop / rack / mirror floor */
+    obstacles:[[-0.7,0.1,1.0],[1.05,0.1,1.0],[-3.1,3.0,0.62],[-2.0,3.0,0.62],[4.55,-2.45,0.72],[3.72,-3.4,0.68],[3.85,-2.35,0.4],
+      [-4.5,-0.9,0.8],[-3.58,-3.0,0.85],[1.8,2.75,0.9],[-4.5,2.3,0.6],[3.05,3.08,0.68],[4.1,3.08,0.68],
+      [-4.52,0.55,0.48],[-0.8,3.16,0.78]]};
+}
+/* the store scenes' stick: above the choice panel, so the two
+   never overlap on a portrait phone whether the panel is open
+   or folded */
+var mainStickEl=document.getElementById('walkStick');
+var mainStickShown=null,joyWasMoving=false;
+var checkoutCardEl=document.getElementById('checkoutCard');
+var ghostCardEl=document.getElementById('ghostCard');
+function mainWalkable(){
+  if(dressScreen||homeAction||homeSleeping||spinT>0)return false;
+  if(avatarLoc!=='home'&&avatarLoc!=='street'&&avatarLoc!=='shop'
+     &&avatarLoc!=='rack'&&avatarLoc!=='mirror')return false;
+  if(!checkoutCardEl.hidden||!ghostCardEl.hidden)return false;
+  /* a scripted walk (door approach, scene change, shop orbit)
+     owns the avatar; a free tap walk may be taken over */
+  if(avatarBusy&&!(walkQueue.length&&walkQueue[0].free))return false;
+  return true;
+}
+var mainStickPanelTop=null;
+function placeMainStick(){
+  var panel=document.getElementById('avatarPanel');
+  var r=panel.getBoundingClientRect();
+  mainStickPanelTop=r.top;
+  var bottom=window.innerHeight-r.top+12;
+  bottom=Math.max(18,Math.min(bottom,window.innerHeight-122));
+  mainStickEl.style.bottom=bottom+'px';
+}
+function refreshMainStick(){
+  var show=mainWalkable();
+  if(show!==mainStickShown){
+    mainStickShown=show;
+    mainStickEl.classList.toggle('show',show);
+    if(!show)joyReset();
+    else placeMainStick();
+  }else if(show){
+    /* the panel grows and shrinks with its choices and status
+       text; keep the stick riding just above its top edge */
+    var top=document.getElementById('avatarPanel').getBoundingClientRect().top;
+    if(top!==mainStickPanelTop)placeMainStick();
+  }
+}
+bindStick(mainStickEl,function(){
+  if(walkQueue.length&&walkQueue[0].free){
+    walkQueue=[];walkCb=null;avatarBusy=false;updateNav();
+  }
+  poseHeading=null;
+});
+if(window.ResizeObserver){
+  new ResizeObserver(function(){if(mainStickShown)placeMainStick();})
+    .observe(document.getElementById('avatarPanel'));
+}
+window.addEventListener('resize',function(){if(mainStickShown)placeMainStick();});
+
 /* ---------- camera control ---------- */
 var target=new THREE.Vector3(HX-0.25,0.95,HZ-0.2);
 var sph={az:0.28,pol:1.1,dist:5.8};
@@ -6833,9 +7000,7 @@ function tapAt(cx,cy){
         if(!followCam)followCam=camFollow(sph.az,sph.pol,Math.min(sph.dist,8.5));
         var streetDest=threeStepTarget(tx,tz,1.85);
         queuePath([{x:streetDest.x,z:streetDest.z,speed:1.85,maxTravel:streetDest.maxTravel,
-          free:{bounds:[5.95,10.55,-2.3,21.9],obstacles:[[6.35,-2.75,0.4],[9.1,5.7,0.4],
-            [6.25,11.7,0.55],[6.05,17.2,0.5],[5.8,-2.8,0.6],[6.15,18.2,0.75],
-            [6.3,12.5,0.35],[10.7,15.6,0.35],[11.55,12.6,0.9]]},
+          free:freeAreaFor('street'),
           status:'てくてく3歩……もう一度タップすると、さらに3歩進むよ。'}],
           arriveAt('street',null,null,avatarHeading));
       }
@@ -6853,10 +7018,7 @@ function tapAt(cx,cy){
       if(Math.hypot(hx-avatar.position.x,hz-avatar.position.z)>0.3){
         var homeDest=threeStepTarget(hx,hz,1.6);
         queuePath([{x:homeDest.x,z:homeDest.z,speed:1.6,maxTravel:homeDest.maxTravel,
-          free:{bounds:[HX-2.35,HX+2.35,HZ-1.8,HZ+1.9],
-            obstacles:[[HX-0.85,HZ-1.53,0.78],[HX+0.38,HZ-1.48,0.52],
-              [HX+2.02,HZ-1.53,0.36],[HX+1.72,HZ+0.1,0.72],[HX+1.72,HZ+1.55,0.72],
-              [HX+0.82,HZ-0.78,0.34]]},
+          free:freeAreaFor('home'),
           status:'おうちの中を3歩てくてく……'}],
           /* at home she settles facing us (the camera side), not
              the door, so her face stays in view */
@@ -6890,10 +7052,7 @@ function tapAt(cx,cy){
       if(!followCam)followCam=camFollow(0.38,0.98,6.6);
       var shopDest=threeStepTarget(sx,sz,1.6);
       queuePath([{x:shopDest.x,z:shopDest.z,speed:1.6,maxTravel:shopDest.maxTravel,
-        free:{bounds:[-4.45,4.45,-2.55,2.55],
-          obstacles:[[-0.7,0.1,1.0],[1.05,0.1,1.0],[-3.1,3.0,0.62],[-2.0,3.0,0.62],[4.55,-2.45,0.72],[3.72,-3.4,0.68],[3.85,-2.35,0.4],
-            [-4.5,-0.9,0.8],[-3.58,-3.0,0.85],[1.8,2.75,0.9],[-4.5,2.3,0.6],[3.05,3.08,0.68],[4.1,3.08,0.68],
-            [-4.52,0.55,0.48],[-0.8,3.16,0.78]]},
+        free:freeAreaFor('shop'),
         status:'店内を3歩てくてく……ガラステーブルやラックをタップすると試着できるよ。'}],
         arriveAt('shop',null,null,avatarHeading));
     }
@@ -7587,6 +7746,7 @@ panelToggle.addEventListener('click',function(){
   var collapsed=document.getElementById('avatarPanel').classList.toggle('collapsed');
   panelToggle.textContent=collapsed?'ひらく ▲':'たたむ ▼';
   panelToggle.setAttribute('aria-expanded',String(!collapsed));
+  if(mainStickShown)placeMainStick();
 });
 var customToggle=document.getElementById('customToggle');
 customToggle.addEventListener('click',function(){
@@ -10853,9 +11013,62 @@ function walkTo(tx,tz,faceHeading){
   markerRing.material.opacity=0.95;markerDot.material.opacity=0.95;
   walked();
 }
+/* 「歩く」コントローラー, as in the standalone 息嘯 room: shown
+   while walking is possible, hidden in the meal scene and while
+   sitting down / fading into it. Grabbing it cancels the tap
+   destination (and a walk to the meal seat). */
+var stickEl=document.getElementById(P+'stick');
+var stickShown=null;
+function refreshStick(){
+  var show=(mode==='room'&&mealPhase!=='sitting'&&mealPhase!=='fadeIn');
+  if(show!==stickShown){
+    stickShown=show;
+    stickEl.classList.toggle('show',show);
+    if(!show)joyReset();
+  }
+}
+bindStick(stickEl,function(){
+  stopSweep();closeCard();
+  if(mealPhase==='walking')mealPhase=null;
+  walkPath=[];finalHeading=null;
+  if(marker.visible)markerFade=0.0001;
+});
 function updateAvatar(dt,t){
   var moving=false;
-  if(walkPath.length){
+  var jv=joyVector();
+  if(jv&&mode==='room'&&!sitting&&mealPhase!=='sitting'&&mealPhase!=='fadeIn'){
+    /* stick / keys first: camera-relative, stick up = away from
+       camera; 誘海 is a touch slower underwater, like its tap walk */
+    if(mealPhase==='walking')mealPhase=null;
+    if(walkPath.length){walkPath=[];if(marker.visible)markerFade=0.0001;}
+    finalHeading=null;desiredOrbit=null;
+    walked();
+    var jix=jv.x/Math.max(jv.len,1),jiy=jv.y/Math.max(jv.len,1);
+    var jmx=jix*Math.cos(orbitYaw)+jiy*Math.sin(orbitYaw);
+    var jmz=jiy*Math.cos(orbitYaw)-jix*Math.sin(orbitYaw);
+    var wantH=Math.atan2(jmx,jmz);
+    heading+=angleDelta(wantH,heading)*Math.min(1,dt*10);
+    var jSpeed=(isYukai?2.0:2.5)*jv.mag;
+    var jStep=jSpeed*dt;
+    var jnx=avatarPos.x+jmx*jStep,jnz=avatarPos.z+jmz*jStep;
+    /* slide along furniture and walls instead of passing through */
+    var jpad=AV_R-0.05;
+    if(pointBlocked(avatarPos.x,avatarPos.z,jpad)||!pointBlocked(jnx,jnz,jpad)){
+      avatarPos.x=jnx;avatarPos.z=jnz;      /* already inside a pad: let her out */
+    }else if(!pointBlocked(jnx,avatarPos.z,jpad)){avatarPos.x=jnx;}
+    else if(!pointBlocked(avatarPos.x,jnz,jpad)){avatarPos.z=jnz;}
+    walkPhase+=jStep*(isYukai?3.0:3.6);
+    if(isYukai){
+      /* ぽちゃぽちゃ footsteps, same as the tap walk */
+      var nowMs=performance.now();
+      var sIdx=Math.floor((walkPhase-Math.PI/2)/Math.PI);
+      if(stepIdx===null||nowMs-lastWalkMs>400)playStepSplash(0.5);
+      else if(sIdx>stepIdx)
+        playStepSplash(Math.min(1,0.4+jSpeed/2.0*0.6));
+      stepIdx=sIdx;lastWalkMs=nowMs;
+    }
+    moving=true;
+  }else if(walkPath.length){
     var wp=walkPath[0];
     var dx=wp.x-avatarPos.x,dz=wp.z-avatarPos.z;
     var dist=Math.hypot(dx,dz);
@@ -12883,6 +13096,7 @@ impl={
   adopt:adoptAvatar,
   resetForEntry:function(){
     mode='room';mealPhase=null;sitting=false;sitAmount=0;
+    joyReset();stickShown=null;
     walkPath=[];finalHeading=null;pointers={};tapOK=false;
     /* arrive back-facing: back to the camera, looking into
        the venue, then the camera makes its one full turn */
@@ -12919,6 +13133,7 @@ impl={
     bgm.active=false;bgmFade();
     if(rafId){cancelAnimationFrame(rafId);rafId=null;}
     closeCard();
+    joyReset();stickEl.classList.remove('show');stickShown=null;
     mealCmd.style.display='none';
     HOTSPOTS.forEach(function(h){h.el.style.display='none';});
     if(mode==='meal'||mealPhase){
@@ -12951,6 +13166,7 @@ function animate(){
   rafId=requestAnimationFrame(animate);
   try{
     var dt=Math.min(clock.getDelta(),0.05);t0+=dt;
+    refreshStick();
     /* arrival turn: the camera circles the whole venue once
        on a high ellipse inside the walls (she stands
        back-facing below it), easing in and out and settling
@@ -14132,9 +14348,48 @@ function walkTo(tx,tz,faceHeading){
   markerRing.material.opacity=0.95;markerDot.material.opacity=0.95;
   walked();
 }
+/* 「歩く」コントローラー, same as the other venues: shown while
+   walking is possible, hidden through the 納棺体験 and while a
+   photo is open large. Grabbing it cancels the tap destination. */
+var stickEl=document.getElementById('sz-stick');
+var stickShown=null;
+function refreshStick(){
+  var show=(!coffinPhase&&!photoView.classList.contains('open'));
+  if(show!==stickShown){
+    stickShown=show;
+    stickEl.classList.toggle('show',show);
+    if(!show)joyReset();
+  }
+}
+bindStick(stickEl,function(){
+  stopSweep();walked();
+  walkPath=[];finalHeading=null;
+  if(marker.visible)markerFade=0.0001;
+});
 function updateAvatar(dt,t){
   var moving=false;
-  if(walkPath.length){
+  var jv=joyVector();
+  if(jv&&!coffinPhase&&!photoView.classList.contains('open')){
+    /* stick / keys first: camera-relative, stick up = away from camera */
+    if(walkPath.length){walkPath=[];if(marker.visible)markerFade=0.0001;}
+    finalHeading=null;
+    walked();
+    var jix=jv.x/Math.max(jv.len,1),jiy=jv.y/Math.max(jv.len,1);
+    var jmx=jix*Math.cos(orbitYaw)+jiy*Math.sin(orbitYaw);
+    var jmz=jiy*Math.cos(orbitYaw)-jix*Math.sin(orbitYaw);
+    var wantH=Math.atan2(jmx,jmz);
+    heading+=angleDelta(wantH,heading)*Math.min(1,dt*10);
+    var jStep=2.5*jv.mag*dt;
+    var jnx=avatarPos.x+jmx*jStep,jnz=avatarPos.z+jmz*jStep;
+    /* slide along furniture and walls instead of passing through */
+    var jpad=AV_R-0.05;
+    if(pointBlocked(avatarPos.x,avatarPos.z,jpad)||!pointBlocked(jnx,jnz,jpad)){
+      avatarPos.x=jnx;avatarPos.z=jnz;      /* already inside a pad: let her out */
+    }else if(!pointBlocked(jnx,avatarPos.z,jpad)){avatarPos.x=jnx;}
+    else if(!pointBlocked(avatarPos.x,jnz,jpad)){avatarPos.z=jnz;}
+    walkPhase+=jStep*3.6;
+    moving=true;
+  }else if(walkPath.length){
     var wp=walkPath[0];
     var dx=wp.x-avatarPos.x,dz=wp.z-avatarPos.z;
     var dist=Math.hypot(dx,dz);
@@ -14773,6 +15028,7 @@ impl={
   adopt:adoptAvatar,
   resetForEntry:function(){
     coffinPhase=null;coffinCam=false;coffinFreeze=false;
+    joyReset();stickShown=null;
     walkPath=[];finalHeading=null;pointers={};tapOK=false;
     avatar.visible=true;
     if(avatarLabel)avatarLabel.visible=true;
@@ -14816,6 +15072,7 @@ impl={
     bgm.active=false;bgmFade();
     if(rafId){cancelAnimationFrame(rafId);rafId=null;}
     closePhoto();
+    joyReset();stickEl.classList.remove('show');stickShown=null;
     coffinCmd.style.display='none';
     /* leaving mid-納棺体験 (Escape) puts the coffin back */
     if(coffinPhase)resetFromCoffin();
@@ -14851,6 +15108,7 @@ function animate(){
   rafId=requestAnimationFrame(animate);
   try{
     var dt=Math.min(clock.getDelta(),0.05);t0+=dt;
+    refreshStick();
     sweepActive=false;
     if(!sweepDone&&t0>sweepStart){
       var st=Math.min(1,(t0-sweepStart)/sweepDur);
@@ -15478,7 +15736,7 @@ function openGalleryDoors(){
   },seam+900);
   liftLater(function(){
     liftReset();galleryBusy=false;
-    setStatus(gallery().title+' だよ。床をタップすると歩けるよ。');
+    setStatus(gallery().title+' だよ。左の丸を倒すか、床をタップすると歩けるよ。');
   },seam+openMs+250);
 }
 function placeAvatarAtBoothStreet(){
@@ -15714,13 +15972,54 @@ function turnToward(current,targetAngle,rate,dt){
   return current+step;
 }
 function updateAvatar(dt){
-  var walking=false;
+  var walking=false,joyMoved=false;
   if(spinT>0){
     spinT+=dt/1.15;
     var k=Math.min(1,spinT),e=1-Math.pow(1-k,3);
     avatarHeading=spinFrom+spinTurns*e;
     avatarBody.position.y=Math.sin(k*Math.PI)*0.07;
     if(k>=1){spinT=0;poseHeading=avatarHeading;poseReturnT=2.3;}
+  }else if(joyVector()&&mainWalkable()){
+    /* stick / keys: camera-relative, stick up = away from camera.
+       Taking over cancels a free tap walk; the same bounds and
+       furniture obstacles as the tap walk keep her out of the
+       walls, the furniture and the shops. */
+    var jv=joyVector();
+    if(walkQueue.length&&walkQueue[0].free){
+      walkQueue=[];walkCb=null;avatarBusy=false;updateNav();
+    }
+    poseHeading=null;
+    if(!joyWasMoving){
+      camGoal=null;
+      if(!followCam){
+        if(avatarLoc==='street')
+          followCam=camFollow(sph.az,sph.pol,Math.min(sph.dist,8.5));
+        else if(avatarLoc!=='home')
+          followCam=camFollow(0.38,0.98,6.6);
+      }
+    }
+    joyMoved=true;walking=true;
+    var jix=jv.x/Math.max(jv.len,1),jiy=jv.y/Math.max(jv.len,1);
+    var jmx=jix*Math.cos(sph.az)+jiy*Math.sin(sph.az);
+    var jmz=jiy*Math.cos(sph.az)-jix*Math.sin(sph.az);
+    avatarHeading=turnToward(avatarHeading,Math.atan2(jmx,jmz),9,dt);
+    var jStep=(avatarLoc==='street'?2.7:2.3)*jv.mag*dt;
+    avatar.position.x+=jmx*jStep;
+    avatar.position.z+=jmz*jStep;
+    var area=freeAreaFor(avatarLoc),fb=area.bounds;
+    for(var ji=0;ji<2;ji++){
+      area.obstacles.forEach(function(o){
+        var ox=avatar.position.x-o[0],oz=avatar.position.z-o[1];
+        var od=Math.hypot(ox,oz);
+        if(od<o[2]&&od>0.001){
+          avatar.position.x=o[0]+ox/od*o[2];
+          avatar.position.z=o[1]+oz/od*o[2];
+        }
+      });
+      avatar.position.x=THREE.MathUtils.clamp(avatar.position.x,fb[0],fb[1]);
+      avatar.position.z=THREE.MathUtils.clamp(avatar.position.z,fb[2],fb[3]);
+    }
+    walkPhase+=jStep*5.2;
   }else if(walkQueue.length){
     var wp=walkQueue[0];
     if(!wp.started){
@@ -15779,6 +16078,7 @@ function updateAvatar(dt){
     if(poseHeading!=null)
       avatarHeading=turnToward(avatarHeading,poseHeading,4.5,dt);
   }
+  joyWasMoving=joyMoved;
   avatar.rotation.y=avatarHeading;
   /* floor height: home + shop are raised above the street */
   var px=avatar.position.x,pz=avatar.position.z;
@@ -16079,6 +16379,7 @@ function animate(){
   if(now-lastRender<33)return;   /* cap at ~30fps */
   lastRender=now;
   var dt=Math.min((now-lastT)/1000,0.12);lastT=now;elapsed+=dt;
+  refreshMainStick();
   if(GALLERIES.okiso.open||GALLERIES.yukai.open||GALLERIES.seizenso.open)return;   /* the venue renders itself */
   if(shopOrbit)updateShopOrbit(dt);
   else if(camGoal){
@@ -16309,7 +16610,7 @@ function deepLinkGallery(key,after){
   followCam=null;setShopScene(false);
   target.set(10.42,0.6,12.6);sph.az=0.3;sph.pol=1.12;sph.dist=9.4;
   avatarLoc='gallery';
-  setStatus(gallery().title+' だよ。床をタップすると歩けるよ。');
+  setStatus(gallery().title+' だよ。左の丸を倒すか、床をタップすると歩けるよ。');
   updateNav();
   ensureGallery(key).prepare(makeGalleryAvatarClone()).then(function(){
     gallery().sceneEl.classList.add('open');
