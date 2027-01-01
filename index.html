@@ -1440,7 +1440,7 @@
 
 </section>
 <section id="meisekimuScene" class="galleryScene" aria-label="個展 2027 冥晰夢 -ﾒｲｾｷﾑ- 会場" aria-hidden="true">
-<div id="ms-scene" class="g-scene" aria-label="真っ白な部屋。右のドアの先にもう一部屋あり、端の窓から白い階段が空へ伸び、雲の上まで続いている。左下の丸を倒すか床をタップすると歩き、ドラッグで見回せます"></div>
+<div id="ms-scene" class="g-scene" aria-label="真っ白な部屋。右のドアの先にもう一部屋あり、その床には青空や夕焼け、曇り空などの空の写真がたくさん撒かれている。端の窓から白い階段が空へ伸び、雲の上まで続いている。左下の丸を倒すか床をタップすると歩き、ドラッグで見回せます"></div>
 
 <div id="ms-entry" class="g-entry"><div class="t">個展 2027 冥晰夢 -ﾒｲｾｷﾑ-</div>
 <div class="s">いつか死ぬと分かっている。<br>それでも夢を見ること。</div>
@@ -15473,6 +15473,150 @@ box(0.05,2.6,1.38,
 var knob=new THREE.Mesh(new THREE.SphereGeometry(0.045,14,10),
   new THREE.MeshStandardMaterial({color:0x8fa5b2,roughness:0.35,metalness:0.6}));
 knob.position.set(6.18,1.05,2.6);knob.castShadow=true;scene.add(knob);
+
+/* ---- sky photo prints scattered on the floor of room 2 ----
+   Flat paper prints (white border, wider at the bottom) lying
+   face-up all over the plain white room next door: blue sky,
+   sunset and cloudy skies mostly, a little morning glow, dusk
+   and night mixed in. Seeded scatter — random position, angle
+   and size, a few overlapping — kept clear of the doorway so
+   the way in stays open. No collision: she walks right over
+   them (groundAt is untouched). */
+function skyPrintTexture(kind,seed){
+  return canvasTex(512,384,function(g,w,h){
+    var s=seed;
+    function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
+    g.fillStyle='#fdfcf7';g.fillRect(0,0,w,h);
+    var ix=30,iy=26,iw=w-60,ih=h-26-52;   /* the photograph inside the border */
+    g.save();
+    g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
+    var stops={
+      blue:   ['#1f6fb8','#4a9bd8','#8fc6ee','#d6edfb'],
+      sunset: ['#3d3a6e','#a04a72','#e8764f','#f9c46b'],
+      cloudy: ['#66727e','#87939f','#aab4bd','#cdd4da'],
+      morning:['#7fa8cf','#c9b8d4','#f4c9b8','#fdeeda'],
+      dusk:   ['#2c2a55','#5c4470','#a05f7d','#e8a37c'],
+      night:  ['#0b1026','#182040','#26335e','#3a4a7a']
+    }[kind];
+    var grad=g.createLinearGradient(0,iy,0,iy+ih);
+    stops.forEach(function(c,i){grad.addColorStop(i/(stops.length-1),c);});
+    g.fillStyle=grad;g.fillRect(ix,iy,iw,ih);
+    /* sun / moon glow */
+    if(kind!=='cloudy'){
+      var sx=ix+iw*(0.2+0.6*rnd()),
+          sy=iy+ih*(kind==='sunset'||kind==='dusk'?0.62+0.2*rnd()
+                  :kind==='night'?0.16+0.2*rnd():0.14+0.3*rnd());
+      var glowCol=kind==='night'?'rgba(230,238,255,'
+                 :kind==='blue'?'rgba(255,252,230,':'rgba(255,214,150,';
+      var gr=g.createRadialGradient(sx,sy,4,sx,sy,iw*0.42);
+      gr.addColorStop(0,glowCol+'0.95)');
+      gr.addColorStop(0.18,glowCol+'0.45)');
+      gr.addColorStop(1,glowCol+'0)');
+      g.fillStyle=gr;g.fillRect(ix,iy,iw,ih);
+      g.fillStyle=kind==='night'?'#eef2fb':kind==='blue'?'#fffbe8':'#ffe9b8';
+      g.beginPath();g.arc(sx,sy,kind==='night'?15:19,0,Math.PI*2);g.fill();
+      if(kind==='night'){   /* crescent bite */
+        g.fillStyle='#141c3c';
+        g.beginPath();g.arc(sx+9,sy-5,13,0,Math.PI*2);g.fill();
+      }
+    }
+    if(kind==='night'||kind==='dusk'){
+      for(var i=0;i<(kind==='night'?130:45);i++){
+        g.fillStyle='rgba(255,255,255,'+(0.35+0.65*rnd()).toFixed(2)+')';
+        var r=rnd()<0.12?2.1:1.2;
+        g.beginPath();
+        g.arc(ix+rnd()*iw,iy+rnd()*ih*0.75,r,0,Math.PI*2);g.fill();
+      }
+    }
+    /* cloud puffs, lit according to the hour */
+    var lit={blue:'255,255,255',sunset:'255,196,168',cloudy:'226,231,236',
+             morning:'255,240,232',dusk:'216,164,178',night:'92,108,152'}[kind];
+    var shade={blue:'168,198,226',sunset:'122,72,104',cloudy:'118,130,142',
+               morning:'188,168,196',dusk:'74,56,96',night:'34,44,80'}[kind];
+    var bands=kind==='cloudy'?7:4;
+    for(var b=0;b<bands;b++){
+      var cy=iy+ih*(0.14+0.78*(b/(bands-1||1)))+(rnd()-0.5)*26;
+      var cx=ix+iw*(0.08+0.84*rnd());
+      var cw=iw*(kind==='cloudy'?0.55+0.5*rnd():0.34+0.42*rnd());
+      var puffs=9+Math.floor(rnd()*7);
+      for(var p=0;p<puffs;p++){
+        var px=cx+(rnd()-0.5)*cw;
+        var py=cy+(rnd()-0.5)*ih*0.09;
+        var pr=16+rnd()*42*(1-Math.abs(px-cx)/(cw*0.7+1)*0.45);
+        if(pr<7)pr=7;
+        var pg=g.createRadialGradient(px,py-pr*0.3,pr*0.1,px,py,pr);
+        pg.addColorStop(0,'rgba('+lit+','+(kind==='cloudy'?0.5:0.92).toFixed(2)+')');
+        pg.addColorStop(0.6,'rgba('+lit+',0.42)');
+        pg.addColorStop(1,'rgba('+lit+',0)');
+        g.fillStyle=pg;
+        g.beginPath();g.ellipse(px,py,pr*1.5,pr*0.72,0,0,Math.PI*2);g.fill();
+        var sg=g.createRadialGradient(px,py+pr*0.4,pr*0.05,px,py+pr*0.4,pr*0.85);
+        sg.addColorStop(0,'rgba('+shade+',0.44)');
+        sg.addColorStop(1,'rgba('+shade+',0)');
+        g.fillStyle=sg;
+        g.beginPath();g.ellipse(px,py+pr*0.4,pr*1.3,pr*0.55,0,0,Math.PI*2);g.fill();
+      }
+    }
+    if(kind==='cloudy'){   /* a flat grey wash so it reads overcast */
+      g.fillStyle='rgba(140,152,163,0.10)';g.fillRect(ix,iy,iw,ih);
+    }
+    /* faint print grain + vignette */
+    for(var n=0;n<260;n++){
+      g.fillStyle=rnd()<0.5?'rgba(255,255,255,0.05)':'rgba(30,30,50,0.045)';
+      g.fillRect(ix+rnd()*iw,iy+rnd()*ih,1.6,1.6);
+    }
+    var vg=g.createRadialGradient(w/2,h/2,ih*0.34,w/2,h/2,iw*0.72);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(20,20,40,0.16)');
+    g.fillStyle=vg;g.fillRect(ix,iy,iw,ih);
+    g.restore();
+    g.strokeStyle='rgba(90,90,100,0.20)';g.lineWidth=2;
+    g.strokeRect(1,1,w-2,h-2);
+    g.strokeStyle='rgba(90,90,100,0.12)';
+    g.strokeRect(ix,iy,iw,ih);
+  });
+}
+(function scatterSkyPrints(){
+  var seed=20270101;
+  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  var kinds=['blue','blue','blue','sunset','sunset','cloudy','cloudy',
+             'blue','sunset','cloudy','morning','dusk','night'];
+  var texCache={};
+  function texFor(kind){
+    if(!texCache[kind])texCache[kind]=[];
+    var arr=texCache[kind];
+    if(arr.length<3)arr.push(skyPrintTexture(kind,1000+Math.floor(rnd()*900000)));
+    return arr[Math.floor(rnd()*arr.length)];
+  }
+  var placed=[],tries=0;
+  while(placed.length<68&&tries<1400){
+    tries++;
+    var pw=0.48+rnd()*0.52;              /* print width 0.48..1.00 */
+    var x=6.85+rnd()*8.3;                /* room 2: x 6..16 */
+    var z=-4.35+rnd()*8.7;               /*        z -5..5  */
+    /* keep the doorway and the open door leaf clear */
+    if(x<7.9&&z>-0.85&&z<2.95)continue;
+    /* mostly spread out, but let a few land overlapping */
+    var crowded=false;
+    for(var i=0;i<placed.length;i++){
+      var dx=placed[i][0]-x,dz=placed[i][1]-z;
+      if(dx*dx+dz*dz<0.30){crowded=true;break;}
+    }
+    if(crowded&&rnd()>0.3)continue;
+    placed.push([x,z]);
+    var kind=kinds[Math.floor(rnd()*kinds.length)];
+    var print=new THREE.Mesh(new THREE.PlaneGeometry(pw,pw*0.75),
+      new THREE.MeshStandardMaterial({map:texFor(kind),roughness:0.92}));
+    print.rotation.order='YXZ';
+    print.rotation.y=rnd()*Math.PI*2;    /* tossed down at any angle */
+    print.rotation.x=-Math.PI/2+(rnd()-0.5)*0.022;  /* near-flat, paper-like */
+    print.rotation.z=(rnd()-0.5)*0.022;
+    /* each print a hair above the last so overlaps layer cleanly */
+    print.position.set(x,0.004+placed.length*0.00025,z);
+    print.receiveShadow=true;
+    scene.add(print);
+  }
+})();
 box(2.7,4.4,0.15,wallMat,-4.65,2.2,-5.07);
 box(2.7,4.4,0.15,wallMat, 4.65,2.2,-5.07);
 box(6.6,0.65,0.15,wallMat,0,0.325,-5.07);
